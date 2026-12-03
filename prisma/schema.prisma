@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String            @id @default(cuid())
+  email            String            @unique
+  name             String?
+  passwordHash     String?
+  image            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  resumes          Resume[]
+  analysisSessions AnalysisSession[]
+  jobPostings      JobPosting[]
+  generatedResumes GeneratedResume[]
+}
+
+model Resume {
+  id         String            @id @default(cuid())
+  userId     String
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileName   String
+  filePath   String
+  rawText    String            @db.Text
+  parsedData Json?
+  createdAt  DateTime          @default(now())
+  sessions   AnalysisSession[]
+  analyses   Analysis[]
+}
+
+model AnalysisSession {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resumeId    String
+  resume      Resume       @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  title       String
+  createdAt   DateTime     @default(now())
+  jobPostings JobPosting[]
+}
+
+model JobPosting {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId   String?
+  session     AnalysisSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  url         String?
+  title       String
+  company     String
+  location    String?
+  description String           @db.Text
+  rawData     Json?
+  scrapedAt   DateTime         @default(now())
+  analysis    Analysis?
+}
+
+model Analysis {
+  id                   String            @id @default(cuid())
+  jobPostingId         String            @unique
+  jobPosting           JobPosting        @relation(fields: [jobPostingId], references: [id], onDelete: Cascade)
+  resumeId             String
+  resume               Resume            @relation(fields: [resumeId], references: [id], onDelete: Cascade)
+  selectionProbability Float
+  rejectionProbability Float
+  fitGrade             String            @default("B")
+  matchedSkills        Json
+  missingSkills        Json
+  recommendations      Json
+  fullAnalysis         Json
+  isFavorite           Boolean           @default(false)
+  createdAt            DateTime          @default(now())
+  generatedResumes     GeneratedResume[]
+}
+
+model GeneratedResume {
+  id          String   @id @default(cuid())
+  analysisId  String
+  analysis    Analysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  layout      String
+  styleConfig Json
+  content     Json
+  pdfPath     String?
+  createdAt   DateTime @default(now())
+}

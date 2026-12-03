@@ -1,0 +1,201 @@
+import { NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { createJobAnalysisGraph } from "@/agent/graph";
+import type { JobAnalysisResult } from "@/types/analysis";
+
+export async function GET() {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const analyses = await prisma.analysis.findMany({
+    where: {
+      jobPosting: { userId: session.user.id },
+    },
+    include: {
+      jobPosting: true,
+    },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+  });
+
+  const formatted: JobAnalysisResult[] = analyses.map((a) => {
+    const full = (a.fullAnalysis as Record<string, unknown>) ?? {};
+    return {
+      id: a.id,
+      jobPostingId: a.jobPostingId,
+      isFavorite: a.isFavorite,
+      selectionProbability: a.selectionProbability,
+      rejectionProbability: a.rejectionProbability,
+      fitGrade: a.fitGrade as JobAnalysisResult["fitGrade"],
+      matchedSkills: (a.matchedSkills as string[]) ?? [],
+      missingSkills: (a.missingSkills as string[]) ?? [],
+      recommendations: (a.recommendations as string[]) ?? [],
+      partialSkills: (full.partialSkills as string[]) ?? [],
+      experienceMatch: (full.experienceMatch as JobAnalysisResult["experienceMatch"]) ?? {
+        requiredYears: 0,
+        candidateYears: 0,
+        assessment: "",
+      },
+      immigrationAndWorkAuth:
+        (full.immigrationAndWorkAuth as JobAnalysisResult["immigrationAndWorkAuth"]) ??
+        undefined,
+      strengths: (full.strengths as string[]) ?? [],
+      redFlags: (full.redFlags as string[]) ?? [],
+      executiveSummary: (full.executiveSummary as string) ?? "",
+      job: {
+        id: a.jobPosting.id,
+        url: a.jobPosting.url ?? undefined,
+        sourceType: a.jobPosting.url ? "url" : "text",
+        title: a.jobPosting.title,
+        company: a.jobPosting.company,
+        location: a.jobPosting.location ?? "Not specified",
+        description: a.jobPosting.description,
+        requiredSkills:
+          ((a.jobPosting.rawData as Record<string, unknown>)
+            ?.requiredSkills as string[]) ?? [],
+        preferredSkills:
+          ((a.jobPosting.rawData as Record<string, unknown>)
+            ?.preferredSkills as string[]) ?? [],
+        responsibilities:
+          ((a.jobPosting.rawData as Record<string, unknown>)
+            ?.responsibilities as string[]) ?? [],
+        scrapeStatus: "success",
+      },
+    };
+  });
+
+  return NextResponse.json({ analyses: formatted });
+}
+
+export async function POST(req: Request) {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const body = await req.json();
+  const { resumeId, rawInput } = body as {
+    resumeId?: string;
+    rawInput?: string;
+  };
+
+  if (!resumeId || !rawInput?.trim()) {
+    return NextResponse.json(
+      { error: "resumeId and rawInput are required" },
+      { status: 400 }
+    );
+  }
+
+  const resume = await prisma.resume.findFirst({
+    where: { id: resumeId, userId },
+  });
+
+  if (!resume) {
+    return NextResponse.json({ error: "Resume not found" }, { status: 404 });
+  }
+
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (event: string, payload: unknown) => {
+        controller.enqueue(
+          encoder.encode(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`)
+        );
+      };
+
+      try {
+        const analysisSession = await prisma.analysisSession.create({
+          data: {
+            userId,
+            resumeId: resume.id,
+            title: `Analysis ${new Date().toLocaleDateString()}`,
+          },
+        });
+
+        const graph = createJobAnalysisGraph((evt) => {
+          send(evt.type, evt);
+        });
+
+        const finalState = await graph.invoke({
+          resumeText: resume.rawText,
+          rawInput,
+        });
+
+        const savedResults: JobAnalysisResult[] = [];
+
+        for (const item of finalState.analyses) {
+          const jobRecord = await prisma.jobPosting.create({
+            data: {
+              userId,
+              sessionId: analysisSession.id,
+              url: item.job.url ?? null,
+              title: item.job.title,
+              company: item.job.company,
+              location: item.job.location,
+              description: item.job.description,
+              rawData: item.job as object,
+            },
+          });
+
+          const analysisRecord = await prisma.analysis.create({
+            data: {
+              jobPostingId: jobRecord.id,
+              resumeId: resume.id,
+              selectionProbability: item.selectionProbability,
+              rejectionProbability: item.rejectionProbability,
+              fitGrade: item.fitGrade,
+              matchedSkills: item.matchedSkills,
+              missingSkills: item.missingSkills,
+              recommendations: item.recommendations,
+              fullAnalysis: {
+                partialSkills: item.partialSkills,
+                experienceMatch: item.experienceMatch,
+                immigrationAndWorkAuth: item.immigrationAndWorkAuth
+                  ? ({ ...item.immigrationAndWorkAuth } as Record<string, unknown>)
+                  : null,
+                strengths: item.strengths,
+                redFlags: item.redFlags,
+                executiveSummary: item.executiveSummary,
+              } as object,
+            },
+          });
+
+          savedResults.push({
+            ...item,
+            id: analysisRecord.id,
+            jobPostingId: jobRecord.id,
+          });
+        }
+
+        const rejectedJobs = finalState.scrapedJobs.filter(
+          (j) => j.scrapeStatus === "rejected"
+        );
+
+        send("done", {
+          message: `Analysis complete for ${savedResults.length} job${savedResults.length === 1 ? "" : "s"}.`,
+          analyses: savedResults,
+          rejectedJobs,
+        });
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Unexpected agent error";
+        send("error", { message: msg });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    },
+  });
+}
