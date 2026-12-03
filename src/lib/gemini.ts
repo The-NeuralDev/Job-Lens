@@ -1,4 +1,7 @@
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { decryptSecret } from "@/lib/crypto";
 
 const MODEL_FALLBACK_CHAIN = [
   "gemini-3.5-flash-lite",
@@ -7,15 +10,63 @@ const MODEL_FALLBACK_CHAIN = [
   "gemini-3.8-flash",
 ];
 
+export async function resolveGoogleApiKey(
+  explicitKey?: string,
+  allowEnvFallback = true
+): Promise<string> {
+  if (explicitKey?.trim()) {
+    return explicitKey.trim();
+  }
+
+  try {
+    const session = await auth();
+    if (session?.user?.id) {
+      const profile = await prisma.accountProfile.findUnique({
+        where: { userId: session.user.id },
+        select: { encryptedGoogleApiKey: true },
+      });
+      if (profile?.encryptedGoogleApiKey) {
+        return decryptSecret(profile.encryptedGoogleApiKey);
+      }
+      if (!allowEnvFallback) {
+        throw new Error(
+          "No Google AI Studio API key found in your profile. Please add your API key in Account Settings."
+        );
+      }
+    }
+  } catch (err) {
+    if (!allowEnvFallback) {
+      throw err instanceof Error
+        ? err
+        : new Error("Google AI Studio API key is required.");
+    }
+  }
+
+  if (!allowEnvFallback) {
+    throw new Error(
+      "Google AI Studio API key is required in your user profile."
+    );
+  }
+
+  const envKey = process.env.GOOGLE_AI_API_KEY;
+  if (!envKey) {
+    throw new Error(
+      "No Google AI Studio API key configured. Please add your API key in Account Settings."
+    );
+  }
+  return envKey;
+}
+
 export function getGeminiModel(options?: {
   temperature?: number;
   model?: string;
   maxRetries?: number;
+  apiKey?: string;
 }) {
-  const apiKey = process.env.GOOGLE_AI_API_KEY;
+  const apiKey = options?.apiKey || process.env.GOOGLE_AI_API_KEY;
   if (!apiKey) {
     throw new Error(
-      "GOOGLE_AI_API_KEY is not configured. Please add your Google AI Studio API key to .env."
+      "GOOGLE_AI_API_KEY is not configured. Please add your Google AI Studio API key in Account Settings."
     );
   }
 
@@ -30,8 +81,9 @@ export function getGeminiModel(options?: {
 
 export async function invokeGemini(
   prompt: string,
-  options?: { temperature?: number; model?: string }
+  options?: { temperature?: number; model?: string; apiKey?: string }
 ): Promise<string> {
+  const apiKey = await resolveGoogleApiKey(options?.apiKey);
   const preferred = options?.model ?? process.env.GEMINI_MODEL;
   const candidates = preferred
     ? [preferred, ...MODEL_FALLBACK_CHAIN.filter((m) => m !== preferred)]
@@ -44,6 +96,7 @@ export async function invokeGemini(
         temperature: options?.temperature ?? 0.2,
         model: modelName,
         maxRetries: 1,
+        apiKey,
       });
       const response = await model.invoke(prompt);
       return typeof response.content === "string"

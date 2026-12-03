@@ -26,6 +26,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { FitScoreRing } from "@/components/analytics/fit-score-ring";
+import { ApiKeyRequiredDialog } from "@/components/account/api-key-required-dialog";
 import { getGradeColor } from "@/lib/utils";
 import { validateJobUrl } from "@/lib/url-validator";
 import { useAppStore } from "@/stores/app-store";
@@ -70,6 +71,18 @@ export default function AnalyzePage() {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [rejectedWarnings, setRejectedWarnings] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [hasGoogleApiKey, setHasGoogleApiKey] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/account")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.account) {
+          setHasGoogleApiKey(Boolean(data.account.hasGoogleApiKey));
+        }
+      })
+      .catch(() => null);
+  }, []);
 
   useEffect(() => {
     if (!activeResume) {
@@ -298,6 +311,9 @@ export default function AnalyzePage() {
 
       if (!response.ok || !response.body) {
         const errData = await response.json().catch(() => ({}));
+        if (errData.code === "API_KEY_REQUIRED") {
+          setHasGoogleApiKey(false);
+        }
         throw new Error(errData.error || "Failed to start analysis stream");
       }
 
@@ -509,7 +525,7 @@ export default function AnalyzePage() {
       {/* Split Screen: Left Tag Input, Right Full-Height Past Job Searches List */}
       <div className="grid items-start gap-6 lg:grid-cols-12">
         {/* Left Column — Compact Input + Stacked Progress Cards */}
-        <div className="space-y-6 lg:col-span-5">
+        <div className="space-y-6 lg:col-span-4">
           <div className="flex flex-col rounded-3xl border border-black/5 bg-white p-6 shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
             <div className="mb-3 flex items-center justify-between">
               <span className="text-sm font-semibold text-[#1d1d1f]">
@@ -725,8 +741,8 @@ export default function AnalyzePage() {
           })()}
         </div>
 
-        {/* Right Panel — Past Job Searches Fitting Till End of Screen */}
-        <div className="flex h-[calc(100vh-195px)] min-h-[540px] flex-col rounded-3xl border border-black/5 bg-white shadow-[0_8px_30px_rgba(0,0,0,0.04)] lg:col-span-7">
+        {/* Right Panel — Past Job Searches Fitting Till Extreme Bottom of Screen */}
+        <div className="flex h-[calc(100vh-168px)] min-h-[540px] flex-col rounded-t-3xl rounded-b-none border border-b-0 border-black/5 bg-white shadow-[0_8px_30px_rgba(0,0,0,0.04)] lg:col-span-8">
           <div className="flex items-center justify-between gap-3 border-b border-black/5 px-6 py-4">
             <div>
               <p className="text-sm font-semibold text-[#1d1d1f]">
@@ -1089,6 +1105,11 @@ export default function AnalyzePage() {
           </div>
         </div>
       </div>
+
+      <ApiKeyRequiredDialog
+        open={!hasGoogleApiKey}
+        onSuccess={() => setHasGoogleApiKey(true)}
+      />
     </div>
   );
 }

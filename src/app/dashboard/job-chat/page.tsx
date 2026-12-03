@@ -14,10 +14,10 @@ import {
   Globe2,
   Loader2,
   MapPin,
+  MessageSquare,
+  Plus,
   Send,
-  ShieldCheck,
   Sparkles,
-  User,
   XCircle,
 } from "lucide-react";
 import { FitScoreRing } from "@/components/analytics/fit-score-ring";
@@ -30,6 +30,12 @@ interface ChatTurn {
   role: "user" | "assistant";
   content: string;
   blocked?: boolean;
+}
+
+interface ChatThreadSummary {
+  id: string;
+  title: string;
+  updatedAt: string;
 }
 
 const STARTER_PROMPTS = [
@@ -46,6 +52,8 @@ function JobChatContent() {
 
   const [analysis, setAnalysis] = useState<JobAnalysisResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [threads, setThreads] = useState<ChatThreadSummary[]>([]);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatTurn[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -64,9 +72,41 @@ function JobChatContent() {
         if (data?.analysis) {
           setAnalysis(data.analysis);
         }
+        if (Array.isArray(data?.threads)) {
+          setThreads(data.threads);
+        }
+        setActiveThreadId(data?.activeThreadId ?? null);
+        if (Array.isArray(data?.messages)) {
+          setMessages(data.messages);
+        }
       })
       .finally(() => setLoading(false));
   }, [analysisId]);
+
+  async function selectThread(threadId: string) {
+    if (!analysisId || threadId === activeThreadId) return;
+    setError(null);
+    setActiveThreadId(threadId);
+    try {
+      const res = await fetch(
+        `/api/jobs/chat?analysisId=${encodeURIComponent(
+          analysisId
+        )}&threadId=${encodeURIComponent(threadId)}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setMessages(Array.isArray(data?.messages) ? data.messages : []);
+      }
+    } catch {
+      setError("Failed to load chat thread");
+    }
+  }
+
+  function startNewChat() {
+    setActiveThreadId(null);
+    setMessages([]);
+    setError(null);
+  }
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -94,6 +134,7 @@ function JobChatContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           analysisId,
+          threadId: activeThreadId,
           message: trimmed,
           history: messages.map((m) => ({
             role: m.role,
@@ -105,6 +146,19 @@ function JobChatContent() {
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || "Failed to get response");
+      }
+
+      if (data.threadId) {
+        setActiveThreadId(data.threadId);
+        setThreads((prev) => {
+          const existing = prev.find((t) => t.id === data.threadId);
+          const updatedItem: ChatThreadSummary = {
+            id: data.threadId,
+            title: data.threadTitle || existing?.title || "Chat",
+            updatedAt: new Date().toISOString(),
+          };
+          return [updatedItem, ...prev.filter((t) => t.id !== data.threadId)];
+        });
       }
 
       setMessages((prev) => [
@@ -348,22 +402,45 @@ function JobChatContent() {
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0071e3]/10 text-[#0071e3]">
                 <Bot className="h-4 w-4" />
               </div>
-              <div>
-                <p className="text-sm font-semibold text-[#1d1d1f]">
-                  Job Deep-Dive AI Advisor
-                </p>
-                <p className="text-[11px] text-[#6e6e73]">
-                  LangGraph · Context: {analysis.job.title} at{" "}
-                  {analysis.job.company}
-                </p>
-              </div>
+              <p className="text-sm font-semibold text-[#1d1d1f]">
+                Job Deep-Dive AI Advisor
+              </p>
             </div>
 
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Guardrails Active
-            </span>
+            <button
+              type="button"
+              onClick={startNewChat}
+              title="New Chat"
+              aria-label="New Chat"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#7ce832] bg-[#8bf442] text-[#111827] transition hover:bg-[#7ee934]"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
           </div>
+
+          {threads.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto border-b border-black/5 bg-[#f9fafb] px-6 py-2">
+              {threads.map((t) => {
+                const isActive = t.id === activeThreadId;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => selectThread(t.id)}
+                    title={t.title}
+                    className={`inline-flex max-w-[190px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
+                      isActive
+                        ? "border-[#7ce832] bg-[#f4fded] text-[#111827]"
+                        : "border-black/8 bg-white text-[#6e6e73] hover:text-[#1d1d1f]"
+                    }`}
+                  >
+                    <MessageSquare className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{t.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div className="flex-1 space-y-4 overflow-y-auto p-6">
             {messages.length === 0 ? (
@@ -393,12 +470,9 @@ function JobChatContent() {
             ) : (
               messages.map((m) =>
                 m.role === "user" ? (
-                  <div key={m.id} className="flex items-start justify-end gap-3">
+                  <div key={m.id} className="flex justify-end">
                     <div className="max-w-[82%] rounded-2xl border border-[#7ce832] bg-[#8bf442] px-4 py-2.5 text-sm leading-relaxed font-medium text-[#111827]">
                       {m.content}
-                    </div>
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1d1d1f] text-white">
-                      <User className="h-3.5 w-3.5" />
                     </div>
                   </div>
                 ) : (
@@ -449,12 +523,12 @@ function JobChatContent() {
               disabled={sending}
               maxLength={2000}
               placeholder="Ask about skill gaps, visa strategy, interview prep..."
-              className="flex-1 rounded-full border border-[#d2d2d7] bg-[#f5f5f7]/60 px-4 py-2.5 text-sm text-[#1d1d1f] placeholder:text-[#86868b] focus:border-[#7ce832] focus:bg-white focus:outline-none"
+              className="flex-1 rounded-2xl border border-[#d2d2d7] bg-[#f5f5f7]/60 px-4 py-2.5 text-sm text-[#1d1d1f] placeholder:text-[#86868b] focus:border-[#7ce832] focus:bg-white focus:outline-none"
             />
             <button
               type="submit"
               disabled={!input.trim() || sending}
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#7ce832] bg-[#8bf442] text-[#111827] transition hover:bg-[#7ee934] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-[#7ce832] bg-[#8bf442] text-[#111827] transition hover:bg-[#7ee934] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
             </button>

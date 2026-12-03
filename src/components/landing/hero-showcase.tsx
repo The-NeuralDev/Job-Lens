@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Loader2, MapPin, Play } from "lucide-react";
 import { useAppStore } from "@/stores/app-store";
+import { ApiKeyRequiredDialog } from "@/components/account/api-key-required-dialog";
 
 const ROLES = [
   "Data Entry Specialist",
@@ -147,6 +148,7 @@ export function HeroShowcase({ isSignedIn = false }: { isSignedIn?: boolean }) {
   >("idle");
   const [scanMsgIndex, setScanMsgIndex] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [showApiKeyDialog, setShowApiKeyDialog] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -207,6 +209,17 @@ export function HeroShowcase({ isSignedIn = false }: { isSignedIn?: boolean }) {
 
       setActiveResume(data.resume);
       setUploadState("done");
+
+      const acctRes = await fetch("/api/account").catch(() => null);
+      const acctData = acctRes?.ok ? await acctRes.json().catch(() => null) : null;
+      const hasKey = Boolean(acctData?.account?.hasGoogleApiKey);
+
+      if (!hasKey) {
+        setTimeout(() => {
+          setShowApiKeyDialog(true);
+        }, 500);
+        return;
+      }
 
       setTimeout(() => {
         setUploadState("transitioning");
@@ -407,6 +420,17 @@ export function HeroShowcase({ isSignedIn = false }: { isSignedIn?: boolean }) {
           })}
         </div>
       </div>
+
+      <ApiKeyRequiredDialog
+        open={showApiKeyDialog}
+        onSuccess={() => {
+          setShowApiKeyDialog(false);
+          setUploadState("transitioning");
+          setTimeout(() => {
+            router.replace("/dashboard/analyze");
+          }, 420);
+        }}
+      />
     </section>
   );
 }

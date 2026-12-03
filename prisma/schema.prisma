@@ -19,6 +19,8 @@ model User {
   analysisSessions AnalysisSession[]
   jobPostings      JobPosting[]
   generatedResumes GeneratedResume[]
+  accountProfile   AccountProfile?
+  jobChatThreads   JobChatThread[]
 }
 
 model Resume {
@@ -77,6 +79,7 @@ model Analysis {
   isFavorite           Boolean           @default(false)
   createdAt            DateTime          @default(now())
   generatedResumes     GeneratedResume[]
+  chatThreads          JobChatThread[]
 }
 
 model GeneratedResume {
@@ -90,4 +93,51 @@ model GeneratedResume {
   content     Json
   pdfPath     String?
   createdAt   DateTime @default(now())
+}
+
+model AccountProfile {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  headline           String?
+  phone              String?
+  currentLocation    String?
+  yearsExperience    Float?
+  linkedinUrl        String?
+  githubUrl          String?
+  portfolioUrl       String?
+  bio                String?  @db.Text
+  targetRoles        Json?
+  preferredLocations String?
+  workMode           String?
+  employmentType     String?
+  expectedSalary     String?
+  noticePeriod       String?
+  willingToRelocate     Boolean  @default(false)
+  visaSponsorship       Boolean  @default(false)
+  encryptedGoogleApiKey String?  @db.Text
+  createdAt             DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model JobChatThread {
+  id         String           @id @default(cuid())
+  analysisId String
+  analysis   Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String           @default("New Chat")
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  messages   JobChatMessage[]
+}
+
+model JobChatMessage {
+  id        String        @id @default(cuid())
+  threadId  String
+  thread    JobChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  role      String
+  content   String        @db.Text
+  blocked   Boolean       @default(false)
+  createdAt DateTime      @default(now())
 }

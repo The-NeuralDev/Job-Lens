@@ -90,6 +90,22 @@ export async function POST(req: Request) {
     );
   }
 
+  const accountProfile = await prisma.accountProfile.findUnique({
+    where: { userId },
+    select: { encryptedGoogleApiKey: true },
+  });
+
+  if (!accountProfile?.encryptedGoogleApiKey) {
+    return NextResponse.json(
+      {
+        error:
+          "Google AI Studio API key is required before running job analytics. Please add your API key.",
+        code: "API_KEY_REQUIRED",
+      },
+      { status: 403 }
+    );
+  }
+
   const resume = await prisma.resume.findFirst({
     where: { id: resumeId, userId },
   });

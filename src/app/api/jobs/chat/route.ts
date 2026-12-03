@@ -7,6 +7,7 @@ import type { JobAnalysisResult } from "@/types/analysis";
 
 const chatRequestSchema = z.object({
   analysisId: z.string().min(1),
+  threadId: z.string().min(1).optional().nullable(),
   message: z.string().trim().min(1).max(2000),
   history: z
     .array(
@@ -27,6 +28,7 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const analysisId = searchParams.get("analysisId");
+  const requestedThreadId = searchParams.get("threadId");
 
   if (!analysisId) {
     return NextResponse.json(
@@ -42,6 +44,15 @@ export async function GET(req: Request) {
     },
     include: {
       jobPosting: true,
+      chatThreads: {
+        where: { userId: session.user.id },
+        orderBy: { updatedAt: "desc" },
+        select: {
+          id: true,
+          title: true,
+          updatedAt: true,
+        },
+      },
     },
   });
 
@@ -92,7 +103,35 @@ export async function GET(req: Request) {
     },
   };
 
-  return NextResponse.json({ analysis: formatted });
+  const activeThreadId =
+    (requestedThreadId &&
+    record.chatThreads.some((t) => t.id === requestedThreadId)
+      ? requestedThreadId
+      : record.chatThreads[0]?.id) ?? null;
+
+  const messages = activeThreadId
+    ? await prisma.jobChatMessage.findMany({
+        where: { threadId: activeThreadId },
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          role: true,
+          content: true,
+          blocked: true,
+        },
+      })
+    : [];
+
+  return NextResponse.json({
+    analysis: formatted,
+    threads: record.chatThreads.map((t) => ({
+      id: t.id,
+      title: t.title,
+      updatedAt: t.updatedAt.toISOString(),
+    })),
+    activeThreadId,
+    messages,
+  });
 }
 
 export async function POST(req: Request) {
@@ -131,6 +170,38 @@ export async function POST(req: Request) {
 
     const full = (record.fullAnalysis as Record<string, unknown>) ?? {};
 
+    let thread = parsed.data.threadId
+      ? await prisma.jobChatThread.findFirst({
+          where: {
+            id: parsed.data.threadId,
+            analysisId: record.id,
+            userId: session.user.id,
+          },
+        })
+      : null;
+
+    if (!thread) {
+      const cleanTitle = parsed.data.message.replace(/\s+/g, " ").trim();
+      thread = await prisma.jobChatThread.create({
+        data: {
+          analysisId: record.id,
+          userId: session.user.id,
+          title:
+            cleanTitle.length > 48
+              ? `${cleanTitle.slice(0, 45)}...`
+              : cleanTitle,
+        },
+      });
+    }
+
+    await prisma.jobChatMessage.create({
+      data: {
+        threadId: thread.id,
+        role: "user",
+        content: parsed.data.message,
+      },
+    });
+
     const graph = createJobChatGraph();
     const result = await graph.invoke({
       userMessage: parsed.data.message,
@@ -155,9 +226,25 @@ export async function POST(req: Request) {
       },
     });
 
+    await prisma.jobChatMessage.create({
+      data: {
+        threadId: thread.id,
+        role: "assistant",
+        content: result.reply,
+        blocked: result.blocked,
+      },
+    });
+
+    await prisma.jobChatThread.update({
+      where: { id: thread.id },
+      data: { updatedAt: new Date() },
+    });
+
     return NextResponse.json({
       reply: result.reply,
       blocked: result.blocked,
+      threadId: thread.id,
+      threadTitle: thread.title,
     });
   } catch (error) {
     console.error("Job chat error:", error);

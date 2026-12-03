@@ -26,7 +26,7 @@ export default async function DashboardLayout({
   return (
     <div className="min-h-screen bg-[#f5f5f7]">
       <Navbar user={session.user} />
-      <main className="mx-auto max-w-7xl px-6 py-8">{children}</main>
+      <main className="mx-auto max-w-7xl px-6 pt-8 pb-0">{children}</main>
     </div>
   );
 }
