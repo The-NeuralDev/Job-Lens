@@ -10,3 +10,4 @@ build
 uploads/*
 !uploads/.gitkeep
 npm-debug.log*
+tsconfig.tsbuildinfo
