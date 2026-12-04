@@ -47,6 +47,8 @@ jobs:
             echo "COOLIFY_DEPLOY_WEBHOOK_URL secret is not set yet. Skipping remote trigger."
             exit 0
           fi
-          curl -fsSL -X GET "$COOLIFY_DEPLOY_WEBHOOK_URL" \
-            -H "Authorization: Bearer $COOLIFY_API_TOKEN"
+          curl --fail-with-body -sS -X POST "$COOLIFY_DEPLOY_WEBHOOK_URL" \
+            -H "Authorization: Bearer $COOLIFY_API_TOKEN" \
+            -H "Content-Type: application/json"
+          echo ""
           echo "Triggered Coolify deployment for https://joblens.neuraldev.in"
