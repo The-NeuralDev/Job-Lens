@@ -1,0 +1,52 @@
+name: CD — Deploy Production to Raspberry Pi 5 (Coolify)
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify-before-deploy:
+    name: Pre-Deploy CI Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - run: npm ci --legacy-peer-deps
+      - run: npx prisma generate
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - env:
+          NEXTAUTH_SECRET: "ci-build-only-secret"
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/joblens"
+        run: npm run build
+
+  deploy-production:
+    name: Trigger Coolify Production Deploy (main only)
+    needs: verify-before-deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://joblens.neuraldev.in
+    steps:
+      - name: Trigger Coolify Deployment Webhook
+        env:
+          COOLIFY_DEPLOY_WEBHOOK_URL: ${{ secrets.COOLIFY_DEPLOY_WEBHOOK_URL }}
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+        run: |
+          if [ -z "$COOLIFY_DEPLOY_WEBHOOK_URL" ]; then
+            echo "COOLIFY_DEPLOY_WEBHOOK_URL secret is not set yet. Skipping remote trigger."
+            exit 0
+          fi
+          curl -fsSL -X GET "$COOLIFY_DEPLOY_WEBHOOK_URL" \
+            -H "Authorization: Bearer $COOLIFY_API_TOKEN"
+          echo "Triggered Coolify deployment for https://joblens.neuraldev.in"
