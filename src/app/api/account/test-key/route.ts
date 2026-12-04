@@ -2,12 +2,18 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { decryptSecret } from "@/lib/crypto";
+import { checkRateLimit, rateLimitErrorResponse } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const rl = await checkRateLimit(`test-key:${session.user.id}`, 5, 60);
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl.resetSeconds);
     }
 
     const body = (await req.json().catch(() => ({}))) as { apiKey?: string };

@@ -34,6 +34,8 @@ model Resume {
   createdAt  DateTime          @default(now())
   sessions   AnalysisSession[]
   analyses   Analysis[]
+
+  @@index([userId, createdAt])
 }
 
 model AnalysisSession {
@@ -61,6 +63,8 @@ model JobPosting {
   rawData     Json?
   scrapedAt   DateTime         @default(now())
   analysis    Analysis?
+
+  @@index([userId, scrapedAt])
 }
 
 model Analysis {
@@ -80,6 +84,8 @@ model Analysis {
   createdAt            DateTime          @default(now())
   generatedResumes     GeneratedResume[]
   chatThreads          JobChatThread[]
+
+  @@index([resumeId, createdAt])
 }
 
 model GeneratedResume {
@@ -130,6 +136,8 @@ model JobChatThread {
   createdAt  DateTime         @default(now())
   updatedAt  DateTime         @updatedAt
   messages   JobChatMessage[]
+
+  @@index([analysisId, userId, updatedAt])
 }
 
 model JobChatMessage {

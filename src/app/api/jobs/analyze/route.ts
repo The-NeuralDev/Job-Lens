@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, rateLimitErrorResponse } from "@/lib/rate-limit";
 import { createJobAnalysisGraph } from "@/agent/graph";
 import type { JobAnalysisResult } from "@/types/analysis";
 
@@ -75,6 +76,11 @@ export async function POST(req: Request) {
   const userId = session?.user?.id;
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rl = await checkRateLimit(`analyze:${userId}`, 15, 60);
+  if (!rl.allowed) {
+    return rateLimitErrorResponse(rl.resetSeconds);
   }
 
   const body = await req.json();

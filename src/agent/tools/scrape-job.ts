@@ -1,5 +1,8 @@
+import crypto from "crypto";
 import * as cheerio from "cheerio";
 import { extractJsonFromModelText, invokeGemini } from "@/lib/gemini";
+import { getRedisClient } from "@/lib/redis";
+import { assertSafePublicUrl } from "@/lib/ssrf-guard";
 import { validateJobUrl } from "@/lib/url-validator";
 import type { ScrapedJob } from "@/types/job";
 
@@ -320,6 +323,32 @@ export async function scrapeJobEntry(entry: string): Promise<ScrapedJob> {
     return buildRejectedJob(url, urlCheck.reason || "Invalid job URL.");
   }
 
+  try {
+    await assertSafePublicUrl(url);
+  } catch (err) {
+    return buildRejectedJob(
+      url,
+      err instanceof Error ? err.message : "Unsafe or private URL."
+    );
+  }
+
+  // Redis L2 Scrape Cache (24h TTL per URL)
+  const cacheKey = `scrape:${crypto.createHash("sha256").update(url).digest("hex")}`;
+  const redis = getRedisClient();
+  if (redis) {
+    try {
+      if (redis.status === "wait") {
+        await redis.connect();
+      }
+      const cached = await redis.get(cacheKey);
+      if (cached) {
+        return JSON.parse(cached) as ScrapedJob;
+      }
+    } catch {
+      // Cache miss or Redis unavailable — continue with live scrape
+    }
+  }
+
   const linkedInJobId = extractLinkedInJobId(url);
   let lastStatus = 0;
   let scrapedPayload: {
@@ -417,11 +446,25 @@ export async function scrapeJobEntry(entry: string): Promise<ScrapedJob> {
     }
 
     // Layer 3: Single-pass Gemini classification + extraction
-    return await structureJobWithGemini(scrapedPayload.text, {
+    const structured = await structureJobWithGemini(scrapedPayload.text, {
       url,
       sourceType: "url",
       scrapeStatus: scrapedPayload.scrapeStatus,
     });
+
+    if (
+      redis &&
+      (structured.scrapeStatus === "success" ||
+        structured.scrapeStatus === "partial")
+    ) {
+      try {
+        await redis.setex(cacheKey, 60 * 60 * 24, JSON.stringify(structured));
+      } catch {
+        // Non-fatal
+      }
+    }
+
+    return structured;
   }
 
   return {

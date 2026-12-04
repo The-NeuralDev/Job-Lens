@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, rateLimitErrorResponse } from "@/lib/rate-limit";
 import { validateAndParseResume } from "@/agent/tools/parse-resume";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -33,6 +34,11 @@ export async function POST(req: Request) {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const rl = await checkRateLimit(`upload:${session.user.id}`, 10, 10 * 60);
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl.resetSeconds);
     }
 
     const dbUser = await prisma.user.findUnique({

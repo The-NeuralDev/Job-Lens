@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitErrorResponse,
+} from "@/lib/rate-limit";
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
@@ -14,6 +19,12 @@ const registerSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimit(`register:${ip}`, 10, 15 * 60);
+    if (!rl.allowed) {
+      return rateLimitErrorResponse(rl.resetSeconds);
+    }
+
     const body = await req.json();
     const parsed = registerSchema.safeParse(body);
 
