@@ -142,7 +142,8 @@ export function ApiKeyRequiredDialog({
             Connect Google AI Studio API Key
           </h2>
           <p className="mt-0.5 text-xs text-[#6e6e73]">
-            Required to run job analytics. Stored encrypted in your profile.
+            Your 2 free job analyses are used up. Add your own free Google AI
+            Studio key to continue (stored encrypted in your profile).
           </p>
         </div>
 

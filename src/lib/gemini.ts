@@ -3,6 +3,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { decryptSecret } from "@/lib/crypto";
 
+export const FREE_JOB_ANALYSES_LIMIT = 2;
+
 const MODEL_FALLBACK_CHAIN = [
   "gemini-3.5-flash-lite",
   "gemini-3.6-flash",

@@ -1,6 +1,4 @@
 import { NextResponse } from "next/server";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, rateLimitErrorResponse } from "@/lib/rate-limit";
@@ -125,21 +123,12 @@ export async function POST(req: Request) {
       );
     }
 
-    // Store validated PDF on disk
-    const uploadDir = path.join(process.cwd(), "uploads", "resumes");
-    await mkdir(uploadDir, { recursive: true });
-    const safeName = `${session.user.id}-${Date.now()}-${file.name.replace(
-      /[^a-zA-Z0-9._-]/g,
-      "_"
-    )}`;
-    const filePath = path.join(uploadDir, safeName);
-    await writeFile(filePath, buffer);
-
+    // Store only extracted text & structured JSON in PostgreSQL (no raw PDF saved on disk)
     const resume = await prisma.resume.create({
       data: {
         userId: session.user.id,
         fileName: file.name,
-        filePath,
+        filePath: null,
         rawText,
         parsedData: validation.parsed as object,
       },

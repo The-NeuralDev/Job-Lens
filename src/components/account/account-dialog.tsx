@@ -54,6 +54,11 @@ const EMPTY_ACCOUNT: AccountPayload = {
   visaSponsorship: false,
   hasGoogleApiKey: false,
   maskedGoogleApiKey: "",
+  freeAnalysesUsed: 0,
+  freeAnalysesLimit: 2,
+  freeAnalysesRemaining: 2,
+  onboardingCompleted: false,
+  githubSyncedFields: [],
 };
 
 export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {
@@ -332,9 +337,16 @@ export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {
                     Google AI Studio API Key (AES-256-GCM Encrypted)
                   </div>
                   <p className="mt-1.5 leading-relaxed">
-                    Add your own Google AI Studio key so all resume parsing, job
-                    analysis, and chat features run on your quota. Your key is
-                    encrypted before it is saved to the database.
+                    By default, new accounts include{" "}
+                    <span className="font-semibold text-[#1d1d1f]">
+                      2 free job analyses
+                    </span>{" "}
+                    (
+                    {form.hasGoogleApiKey
+                      ? "personal key active"
+                      : `${form.freeAnalysesRemaining} of ${form.freeAnalysesLimit} remaining`}
+                    ). Add your own Google AI Studio key for unlimited
+                    analytics and chat on your own quota.
                   </p>
                 </div>
 

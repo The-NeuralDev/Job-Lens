@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { decryptSecret, encryptSecret, maskApiKey } from "@/lib/crypto";
+import { FREE_JOB_ANALYSES_LIMIT } from "@/lib/gemini";
 import type { ParsedResume } from "@/types/resume";
 
 export interface AccountPayload {
@@ -25,6 +26,11 @@ export interface AccountPayload {
   visaSponsorship: boolean;
   hasGoogleApiKey: boolean;
   maskedGoogleApiKey: string;
+  freeAnalysesUsed: number;
+  freeAnalysesLimit: number;
+  freeAnalysesRemaining: number;
+  onboardingCompleted: boolean;
+  githubSyncedFields: string[];
   googleApiKey?: string;
   removeGoogleApiKey?: boolean;
 }
@@ -96,6 +102,16 @@ export async function GET() {
             }
           })()
         : "",
+      freeAnalysesUsed: profile?.freeAnalysesUsed ?? 0,
+      freeAnalysesLimit: FREE_JOB_ANALYSES_LIMIT,
+      freeAnalysesRemaining: Math.max(
+        0,
+        FREE_JOB_ANALYSES_LIMIT - (profile?.freeAnalysesUsed ?? 0)
+      ),
+      onboardingCompleted: profile?.onboardingCompleted ?? false,
+      githubSyncedFields: Array.isArray(profile?.githubSyncedFields)
+        ? (profile.githubSyncedFields as string[])
+        : [],
     };
 
     return NextResponse.json({ account });
@@ -167,6 +183,7 @@ export async function PUT(req: Request) {
         noticePeriod: cleanStr(body.noticePeriod),
         willingToRelocate: Boolean(body.willingToRelocate),
         visaSponsorship: Boolean(body.visaSponsorship),
+        onboardingCompleted: Boolean(body.onboardingCompleted),
         ...encryptedKeyUpdate,
       },
       update: {
@@ -216,6 +233,9 @@ export async function PUT(req: Request) {
         ...(body.visaSponsorship !== undefined
           ? { visaSponsorship: Boolean(body.visaSponsorship) }
           : {}),
+        ...(body.onboardingCompleted !== undefined
+          ? { onboardingCompleted: Boolean(body.onboardingCompleted) }
+          : {}),
         ...encryptedKeyUpdate,
       },
     });
@@ -258,6 +278,16 @@ export async function PUT(req: Request) {
               }
             })()
           : "",
+        freeAnalysesUsed: saved.freeAnalysesUsed,
+        freeAnalysesLimit: FREE_JOB_ANALYSES_LIMIT,
+        freeAnalysesRemaining: Math.max(
+          0,
+          FREE_JOB_ANALYSES_LIMIT - saved.freeAnalysesUsed
+        ),
+        onboardingCompleted: saved.onboardingCompleted,
+        githubSyncedFields: Array.isArray(saved.githubSyncedFields)
+          ? (saved.githubSyncedFields as string[])
+          : [],
       },
     });
   } catch (err) {

@@ -62,9 +62,12 @@ describe("API security & product invariant regression tests", () => {
     expect(res.status).toBe(401);
   });
 
-  it("POST /api/jobs/analyze blocks analytics with 403 API_KEY_REQUIRED when user has no saved API key", async () => {
+  it("POST /api/jobs/analyze blocks analytics with 403 API_KEY_REQUIRED when user has no saved API key and used all 2 free analyses", async () => {
     mockAuth.mockResolvedValueOnce({ user: { id: "user-no-key" } });
-    mockAccountFindUnique.mockResolvedValueOnce({ encryptedGoogleApiKey: null });
+    mockAccountFindUnique.mockResolvedValueOnce({
+      encryptedGoogleApiKey: null,
+      freeAnalysesUsed: 2,
+    });
 
     const { POST } = await import("@/app/api/jobs/analyze/route");
     const req = new Request("https://joblens.neuraldev.in/api/jobs/analyze", {
@@ -72,6 +75,29 @@ describe("API security & product invariant regression tests", () => {
       body: JSON.stringify({
         resumeId: "res-1",
         rawInput: "https://www.linkedin.com/jobs/view/4477773259/",
+      }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+    const data = await res.json();
+    expect(data.code).toBe("API_KEY_REQUIRED");
+  });
+
+  it("POST /api/jobs/analyze blocks with 403 API_KEY_REQUIRED when queued jobs exceed remaining free analyses", async () => {
+    process.env.GOOGLE_AI_API_KEY = "admin-test-key";
+    mockAuth.mockResolvedValueOnce({ user: { id: "user-1-left" } });
+    mockAccountFindUnique.mockResolvedValueOnce({
+      encryptedGoogleApiKey: null,
+      freeAnalysesUsed: 1,
+    });
+
+    const { POST } = await import("@/app/api/jobs/analyze/route");
+    const req = new Request("https://joblens.neuraldev.in/api/jobs/analyze", {
+      method: "POST",
+      body: JSON.stringify({
+        resumeId: "res-1",
+        rawInput:
+          "https://www.linkedin.com/jobs/view/1/\n---\nhttps://www.linkedin.com/jobs/view/2/",
       }),
     });
     const res = await POST(req);

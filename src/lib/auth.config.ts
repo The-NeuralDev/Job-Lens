@@ -3,7 +3,7 @@ import type { NextAuthConfig } from "next-auth";
 export const authConfig: NextAuthConfig = {
   trustHost: true,
   pages: {
-    signIn: "/auth/signin",
+    signIn: "/?auth=1",
   },
   session: {
     strategy: "jwt",

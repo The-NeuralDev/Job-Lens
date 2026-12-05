@@ -28,7 +28,7 @@ model Resume {
   userId     String
   user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   fileName   String
-  filePath   String
+  filePath   String?
   rawText    String            @db.Text
   parsedData Json?
   createdAt  DateTime          @default(now())
@@ -122,6 +122,9 @@ model AccountProfile {
   willingToRelocate     Boolean  @default(false)
   visaSponsorship       Boolean  @default(false)
   encryptedGoogleApiKey String?  @db.Text
+  freeAnalysesUsed      Int      @default(0)
+  onboardingCompleted   Boolean  @default(false)
+  githubSyncedFields    Json?
   createdAt             DateTime @default(now())
   updatedAt          DateTime @updatedAt
 }

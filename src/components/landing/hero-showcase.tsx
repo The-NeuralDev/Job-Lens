@@ -1,11 +1,26 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CheckCircle2, Loader2, MapPin, Play } from "lucide-react";
-import { useAppStore } from "@/stores/app-store";
-import { ApiKeyRequiredDialog } from "@/components/account/api-key-required-dialog";
+import { Loader2, MapPin, Play } from "lucide-react";
+
+function GitHubIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+      />
+    </svg>
+  );
+}
 
 const ROLES = [
   "Data Entry Specialist",
@@ -137,18 +152,17 @@ function DraggableLiquidLens() {
 
 const ITEM_HEIGHT = 36;
 
-export function HeroShowcase({ isSignedIn = false }: { isSignedIn?: boolean }) {
+export function HeroShowcase({
+  isSignedIn = false,
+}: {
+  isSignedIn?: boolean;
+}) {
   const router = useRouter();
-  const setActiveResume = useAppStore((s) => s.setActiveResume);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [activeIndex, setActiveIndex] = useState(3);
-  const [uploadState, setUploadState] = useState<
-    "idle" | "uploading" | "done" | "transitioning"
-  >("idle");
-  const [scanMsgIndex, setScanMsgIndex] = useState(0);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [showApiKeyDialog, setShowApiKeyDialog] = useState(false);
+  const [transitioning, setTransitioning] = useState(false);
+  const [checkingAccount, setCheckingAccount] = useState(false);
+  const [hoveringCta, setHoveringCta] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -157,93 +171,23 @@ export function HeroShowcase({ isSignedIn = false }: { isSignedIn?: boolean }) {
     return () => clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    if (uploadState !== "uploading") return;
-    const timer = setInterval(() => {
-      setScanMsgIndex((prev) => (prev + 1) % SCAN_MESSAGES.length);
-    }, 1800);
-    return () => clearInterval(timer);
-  }, [uploadState]);
-
-  async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploadError(null);
-
-    if (
-      !file.name.toLowerCase().endsWith(".pdf") &&
-      file.type !== "application/pdf"
-    ) {
-      setUploadError(
-        "Only PDF files are accepted. Please upload a proper resume PDF."
-      );
-      if (fileInputRef.current) fileInputRef.current.value = "";
+  async function handleGetStarted() {
+    if (!isSignedIn) {
+      setCheckingAccount(true);
+      await signIn("github", { callbackUrl: "/dashboard/analyze" });
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      setUploadError(
-        "File size exceeds the 5MB limit. Please upload a smaller resume PDF."
-      );
-      if (fileInputRef.current) fileInputRef.current.value = "";
-      return;
-    }
-
-    setScanMsgIndex(0);
-    setUploadState("uploading");
-
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const res = await fetch("/api/resume/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to process resume");
-      }
-
-      setActiveResume(data.resume);
-      setUploadState("done");
-
-      const acctRes = await fetch("/api/account").catch(() => null);
-      const acctData = acctRes?.ok ? await acctRes.json().catch(() => null) : null;
-      const hasKey = Boolean(acctData?.account?.hasGoogleApiKey);
-
-      if (!hasKey) {
-        setTimeout(() => {
-          setShowApiKeyDialog(true);
-        }, 500);
-        return;
-      }
-
-      setTimeout(() => {
-        setUploadState("transitioning");
-        setTimeout(() => {
-          router.replace("/dashboard/analyze");
-        }, 420);
-      }, 650);
-    } catch (err) {
-      setUploadError(
-        err instanceof Error ? err.message : "Failed to upload resume"
-      );
-      setUploadState("idle");
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
-    }
+    setTransitioning(true);
+    setTimeout(() => {
+      router.replace("/dashboard/analyze");
+    }, 420);
   }
 
   return (
     <section
       className={`relative mx-auto flex min-h-[calc(100vh-76px)] max-w-6xl items-center justify-center px-6 py-12 transition-all duration-500 ease-out ${
-        uploadState === "transitioning"
-          ? "scale-[0.97] opacity-0"
-          : "scale-100 opacity-100"
+        transitioning ? "scale-[0.97] opacity-0" : "scale-100 opacity-100"
       }`}
     >
       <div className="grid w-full items-center gap-8 lg:grid-cols-12">
@@ -319,51 +263,51 @@ export function HeroShowcase({ isSignedIn = false }: { isSignedIn?: boolean }) {
             faster.
           </p>
 
-          {isSignedIn ? (
-            <>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".pdf,application/pdf"
-                onChange={handleFileSelected}
-                className="hidden"
-              />
-
-              {uploadState === "idle" ? (
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="mt-7 inline-flex cursor-pointer items-center justify-center rounded-xl border border-[#7ce832] bg-[#8bf442] px-7 py-3.5 text-sm font-semibold text-[#111827] shadow-[0_6px_20px_rgba(139,244,66,0.35)] transition hover:bg-[#7ee934] active:scale-[0.98]"
-                >
-                  Upload your resume
-                </button>
-              ) : uploadState === "uploading" ? (
-                <div className="mt-7 inline-flex items-center gap-2.5 rounded-xl border border-black/10 bg-white px-6 py-3.5 text-sm font-medium text-[#1d1d1f] shadow-sm transition-all duration-300">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#0071e3]" />
-                  <span>{SCAN_MESSAGES[scanMsgIndex]}</span>
-                </div>
-              ) : (
-                <div className="mt-7 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-6 py-3.5 text-sm font-medium text-emerald-700 shadow-sm transition-all duration-300">
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Resume scanned! Opening job analyzer...</span>
-                </div>
-              )}
-
-              {uploadError && (
-                <div className="mt-4 flex max-w-md items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-xs font-medium text-amber-900 shadow-xs">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                  <span>{uploadError}</span>
-                </div>
-              )}
-            </>
-          ) : (
-            <Link
-              href="/auth/register"
-              className="mt-7 inline-flex items-center justify-center rounded-xl border border-[#7ce832] bg-[#8bf442] px-7 py-3.5 text-sm font-semibold text-[#111827] shadow-[0_6px_20px_rgba(139,244,66,0.35)] transition hover:bg-[#7ee934] active:scale-[0.98]"
+          <div
+            className="relative mt-7 flex flex-col items-center"
+            onMouseEnter={() => setHoveringCta(true)}
+            onMouseLeave={() => setHoveringCta(false)}
+          >
+            <button
+              type="button"
+              onClick={handleGetStarted}
+              disabled={checkingAccount}
+              className="group liquid-bouncy-btn relative inline-flex cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-[#7ce832] bg-[#8bf442] px-7 py-3.5 text-sm font-semibold text-[#111827] shadow-[0_6px_20px_rgba(139,244,66,0.35),inset_0_1px_1px_rgba(255,255,255,0.65)] hover:bg-[#7ee934] hover:shadow-[0_14px_32px_rgba(139,244,66,0.52),inset_0_1px_2px_rgba(255,255,255,0.85)] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              Upload your resume
-            </Link>
-          )}
+              {checkingAccount ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>
+                    {isSignedIn ? "Checking setup..." : "Connecting to GitHub..."}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <GitHubIcon className="h-4 w-4 shrink-0 transition-transform duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-110 group-hover:-rotate-6" />
+                  <span>Get Started</span>
+                </>
+              )}
+            </button>
+
+            <p
+              style={{
+                transition:
+                  "transform 340ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 220ms ease",
+              }}
+              className={`pointer-events-none absolute top-full left-1/2 mt-3 w-72 -translate-x-1/2 text-center text-xs leading-relaxed text-[#6e6e73] sm:w-80 ${
+                hoveringCta && !checkingAccount
+                  ? "translate-y-0 scale-100 opacity-100"
+                  : "-translate-y-2 scale-95 opacity-0"
+              }`}
+            >
+              We&apos;ll automatically import your basic profile details from
+              GitHub. Includes{" "}
+              <span className="font-semibold text-[#1d1d1f]">
+                2 free AI job analyses
+              </span>{" "}
+              by default.
+            </p>
+          </div>
         </div>
 
         {/* Right Smooth Scrolling Location Wheel */}
@@ -420,17 +364,6 @@ export function HeroShowcase({ isSignedIn = false }: { isSignedIn?: boolean }) {
           })}
         </div>
       </div>
-
-      <ApiKeyRequiredDialog
-        open={showApiKeyDialog}
-        onSuccess={() => {
-          setShowApiKeyDialog(false);
-          setUploadState("transitioning");
-          setTimeout(() => {
-            router.replace("/dashboard/analyze");
-          }, 420);
-        }}
-      />
     </section>
   );
 }

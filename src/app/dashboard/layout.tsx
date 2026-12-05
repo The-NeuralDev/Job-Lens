@@ -11,7 +11,7 @@ export default async function DashboardLayout({
 }) {
   const session = await auth();
   if (!session?.user?.id) {
-    redirect("/auth/signin");
+    redirect("/?auth=1");
   }
 
   const dbUser = await prisma.user.findUnique({

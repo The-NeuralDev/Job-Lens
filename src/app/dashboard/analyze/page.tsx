@@ -12,7 +12,6 @@ import {
   ChevronRight,
   ExternalLink,
   FileCheck2,
-  FileText,
   Globe2,
   Heart,
   Link2,
@@ -27,6 +26,7 @@ import {
 } from "lucide-react";
 import { FitScoreRing } from "@/components/analytics/fit-score-ring";
 import { ApiKeyRequiredDialog } from "@/components/account/api-key-required-dialog";
+import { ResumeRequiredDialog } from "@/components/resume/resume-required-dialog";
 import { getGradeColor } from "@/lib/utils";
 import { validateJobUrl } from "@/lib/url-validator";
 import { useAppStore } from "@/stores/app-store";
@@ -54,6 +54,7 @@ export default function AnalyzePage() {
   const {
     activeResume,
     setActiveResume,
+    setResumes,
     analyses,
     setAnalyses,
     setSelectedAnalysisId,
@@ -72,6 +73,9 @@ export default function AnalyzePage() {
   const [rejectedWarnings, setRejectedWarnings] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [hasGoogleApiKey, setHasGoogleApiKey] = useState(true);
+  const [freeAnalysesRemaining, setFreeAnalysesRemaining] = useState(2);
+  const [apiKeyDialogOpen, setApiKeyDialogOpen] = useState(false);
+  const [resumeChecked, setResumeChecked] = useState(Boolean(activeResume));
 
   useEffect(() => {
     fetch("/api/account")
@@ -79,6 +83,9 @@ export default function AnalyzePage() {
       .then((data) => {
         if (data?.account) {
           setHasGoogleApiKey(Boolean(data.account.hasGoogleApiKey));
+          if (typeof data.account.freeAnalysesRemaining === "number") {
+            setFreeAnalysesRemaining(data.account.freeAnalysesRemaining);
+          }
         }
       })
       .catch(() => null);
@@ -90,12 +97,16 @@ export default function AnalyzePage() {
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (data?.resumes?.length) {
+            setResumes(data.resumes);
             setActiveResume(data.resumes[0]);
           }
         })
-        .catch(() => null);
+        .catch(() => null)
+        .finally(() => setResumeChecked(true));
+    } else {
+      setResumeChecked(true);
     }
-  }, [activeResume, setActiveResume]);
+  }, [activeResume, setActiveResume, setResumes]);
 
   useEffect(() => {
     fetch("/api/jobs/analyze")
@@ -313,6 +324,7 @@ export default function AnalyzePage() {
         const errData = await response.json().catch(() => ({}));
         if (errData.code === "API_KEY_REQUIRED") {
           setHasGoogleApiKey(false);
+          setApiKeyDialogOpen(true);
         }
         throw new Error(errData.error || "Failed to start analysis stream");
       }
@@ -434,6 +446,9 @@ export default function AnalyzePage() {
             if (newResults.length > 0) {
               setAnalyses([...newResults, ...analyses]);
             }
+            if (typeof payload.freeAnalysesRemaining === "number") {
+              setFreeAnalysesRemaining(payload.freeAnalysesRemaining);
+            }
             setJobQueue([]);
             setTimeout(() => setJobStack([]), rejectedList.length > 0 ? 1800 : 1200);
           } else if (eventType === "error") {
@@ -476,16 +491,20 @@ export default function AnalyzePage() {
         </p>
       </div>
 
-      {!activeResume && (
-        <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">
-          <span className="flex items-center gap-2">
-            <FileText className="h-4 w-4" />
-            No active resume found. Upload your resume first so the agent can
-            compare job postings.
+      {!hasGoogleApiKey && freeAnalysesRemaining > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-5 py-3 text-xs text-emerald-900">
+          <span className="flex items-center gap-2 font-medium">
+            <Sparkles className="h-4 w-4 shrink-0 text-emerald-600" />
+            Free Trial: {freeAnalysesRemaining} of 2 free job{" "}
+            {freeAnalysesRemaining === 1 ? "analysis" : "analyses"} remaining.
           </span>
-          <Link href="/" className="font-semibold text-amber-900 underline">
-            Upload Resume
-          </Link>
+          <button
+            type="button"
+            onClick={() => setApiKeyDialogOpen(true)}
+            className="cursor-pointer font-semibold text-emerald-800 underline hover:text-emerald-950"
+          >
+            Add your own API key
+          </button>
         </div>
       )}
 
@@ -1106,9 +1125,21 @@ export default function AnalyzePage() {
         </div>
       </div>
 
+      <ResumeRequiredDialog
+        open={
+          resumeChecked &&
+          !activeResume &&
+          !(apiKeyDialogOpen || (!hasGoogleApiKey && freeAnalysesRemaining <= 0))
+        }
+        onSuccess={(resume) => setActiveResume(resume)}
+      />
+
       <ApiKeyRequiredDialog
-        open={!hasGoogleApiKey}
-        onSuccess={() => setHasGoogleApiKey(true)}
+        open={apiKeyDialogOpen || (!hasGoogleApiKey && freeAnalysesRemaining <= 0)}
+        onSuccess={() => {
+          setHasGoogleApiKey(true);
+          setApiKeyDialogOpen(false);
+        }}
       />
     </div>
   );

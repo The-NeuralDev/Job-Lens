@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  Check,
   ChevronDown,
   FileText,
   Loader2,
@@ -20,11 +21,27 @@ interface NavbarProps {
 }
 
 export function Navbar({ user }: NavbarProps) {
-  const { activeResume, setActiveResume } = useAppStore();
+  const { activeResume, resumes, setActiveResume, setResumes } = useAppStore();
   const [hoverOpen, setHoverOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadWarning, setUploadWarning] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (resumes.length === 0) {
+      fetch("/api/resume/upload")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.resumes?.length) {
+            setResumes(data.resumes);
+            if (!activeResume) {
+              setActiveResume(data.resumes[0]);
+            }
+          }
+        })
+        .catch(() => null);
+    }
+  }, [resumes.length, activeResume, setActiveResume, setResumes]);
 
   async function handleNewResumeSelected(
     e: React.ChangeEvent<HTMLInputElement>
@@ -134,7 +151,51 @@ export function Navbar({ user }: NavbarProps) {
                     : "pointer-events-none -translate-y-2 scale-90 opacity-0"
                 }`}
               >
-                <div className="w-52 rounded-2xl border border-black/10 bg-white p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.12)]">
+                <div className="w-72 rounded-2xl border border-black/10 bg-white p-1.5 shadow-[0_14px_34px_rgba(0,0,0,0.12)]">
+                  {resumes.length > 0 && (
+                    <div className="mb-1 max-h-56 space-y-0.5 overflow-y-auto border-b border-black/8 pb-1.5">
+                      <p className="px-3 py-1 text-[10px] font-semibold tracking-wide text-[#86868b] uppercase">
+                        Resume Versions ({resumes.length})
+                      </p>
+                      {resumes.map((res) => {
+                        const isSelected = res.id === activeResume.id;
+                        return (
+                          <button
+                            key={res.id}
+                            type="button"
+                            onClick={() => {
+                              setActiveResume(res);
+                              setHoverOpen(false);
+                            }}
+                            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition ${
+                              isSelected
+                                ? "bg-emerald-50 font-semibold text-emerald-800"
+                                : "text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate">{res.fileName}</p>
+                              <p className="text-[10px] font-normal text-[#86868b]">
+                                {new Date(res.createdAt).toLocaleDateString(
+                                  undefined,
+                                  {
+                                    month: "short",
+                                    day: "numeric",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  }
+                                )}
+                              </p>
+                            </div>
+                            {isSelected && (
+                              <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   <button
                     type="button"
                     disabled={uploading}

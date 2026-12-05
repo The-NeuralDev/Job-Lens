@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, rateLimitErrorResponse } from "@/lib/rate-limit";
+import { FREE_JOB_ANALYSES_LIMIT } from "@/lib/gemini";
 import { createJobAnalysisGraph } from "@/agent/graph";
 import type { JobAnalysisResult } from "@/types/analysis";
 
@@ -98,18 +99,52 @@ export async function POST(req: Request) {
 
   const accountProfile = await prisma.accountProfile.findUnique({
     where: { userId },
-    select: { encryptedGoogleApiKey: true },
+    select: { encryptedGoogleApiKey: true, freeAnalysesUsed: true },
   });
 
-  if (!accountProfile?.encryptedGoogleApiKey) {
-    return NextResponse.json(
-      {
-        error:
-          "Google AI Studio API key is required before running job analytics. Please add your API key.",
-        code: "API_KEY_REQUIRED",
-      },
-      { status: 403 }
+  const hasPersonalKey = Boolean(accountProfile?.encryptedGoogleApiKey);
+  const freeUsed = accountProfile?.freeAnalysesUsed ?? 0;
+  const freeRemaining = Math.max(0, FREE_JOB_ANALYSES_LIMIT - freeUsed);
+
+  if (!hasPersonalKey) {
+    if (freeRemaining <= 0) {
+      return NextResponse.json(
+        {
+          error:
+            "You have used all 2 free job analyses. Please add your own Google AI Studio API key to continue.",
+          code: "API_KEY_REQUIRED",
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!process.env.GOOGLE_AI_API_KEY?.trim()) {
+      return NextResponse.json(
+        {
+          error:
+            "Google AI Studio API key is required before running job analytics. Please add your API key.",
+          code: "API_KEY_REQUIRED",
+        },
+        { status: 403 }
+      );
+    }
+
+    const requestedCount = Math.max(
+      1,
+      rawInput
+        .split(/\r?\n---\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean).length
     );
+    if (requestedCount > freeRemaining) {
+      return NextResponse.json(
+        {
+          error: `You have ${freeRemaining} free job ${freeRemaining === 1 ? "analysis" : "analyses"} remaining, but queued ${requestedCount} jobs. Remove extra jobs or add your own Google AI Studio API key.`,
+          code: "API_KEY_REQUIRED",
+        },
+        { status: 403 }
+      );
+    }
   }
 
   const resume = await prisma.resume.findFirst({
@@ -194,6 +229,20 @@ export async function POST(req: Request) {
           });
         }
 
+        let nextFreeRemaining = freeRemaining;
+        if (!hasPersonalKey && savedResults.length > 0) {
+          const updatedProfile = await prisma.accountProfile.upsert({
+            where: { userId },
+            create: { userId, freeAnalysesUsed: savedResults.length },
+            update: { freeAnalysesUsed: { increment: savedResults.length } },
+            select: { freeAnalysesUsed: true },
+          });
+          nextFreeRemaining = Math.max(
+            0,
+            FREE_JOB_ANALYSES_LIMIT - updatedProfile.freeAnalysesUsed
+          );
+        }
+
         const rejectedJobs = finalState.scrapedJobs.filter(
           (j) => j.scrapeStatus === "rejected"
         );
@@ -202,6 +251,7 @@ export async function POST(req: Request) {
           message: `Analysis complete for ${savedResults.length} job${savedResults.length === 1 ? "" : "s"}.`,
           analyses: savedResults,
           rejectedJobs,
+          freeAnalysesRemaining: nextFreeRemaining,
         });
       } catch (err) {
         const msg =
