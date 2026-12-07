@@ -6,8 +6,10 @@ import { decryptSecret } from "@/lib/crypto";
 export const FREE_JOB_ANALYSES_LIMIT = 2;
 
 const MODEL_FALLBACK_CHAIN = [
-  "gemini-2.5-flash-lite",
-  "gemini-2.5-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-3.6-flash",
+  "gemini-3.7-flash",
+  "gemini-3.8-flash",
 ];
 
 export async function resolveGoogleApiKey(
@@ -73,7 +75,7 @@ export function getGeminiModel(options?: {
   return new ChatGoogleGenerativeAI({
     apiKey,
     model:
-      options?.model ?? process.env.GEMINI_MODEL ?? "gemini-2.5-flash-lite",
+      options?.model ?? process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
     temperature: options?.temperature ?? 0.2,
     maxRetries: options?.maxRetries ?? 1,
   });
