@@ -50,6 +50,13 @@ describe("utils & gemini JSON parsing", () => {
     ).toEqual({ title: "Software Engineer", company: "Warner Music Group" });
   });
 
+  it("sanitizes raw control characters inside JSON string literals", () => {
+    const malformed = '{"summary":"Line one\nLine two\tindented"}';
+    expect(extractJsonFromModelText<{ summary: string }>(malformed)).toEqual({
+      summary: "Line one\nLine two\tindented",
+    });
+  });
+
   it("throws when model output contains no valid JSON", () => {
     expect(() => extractJsonFromModelText("plain text only")).toThrow();
   });

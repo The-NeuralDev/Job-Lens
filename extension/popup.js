@@ -353,10 +353,33 @@ async function handleAddJob() {
   }
 
   const btn = el("btn-add");
-  btn.disabled = true;
-  btn.classList.remove("btn-added");
-  btn.textContent = "Adding...";
+  const statusEl = el("action-status");
   setBanner(null, "");
+
+  // Smoothly exit button and reveal processing status
+  btn.disabled = true;
+  btn.classList.add("btn-exit");
+  await new Promise((r) => setTimeout(r, 160));
+  btn.classList.add("hidden");
+
+  const STEPS = [
+    "Scraping job details...",
+    "Extracting skills & metadata...",
+    "Saving to JobLens...",
+  ];
+  let stepIdx = 0;
+
+  const renderProcessing = (text) => {
+    statusEl.className = "action-status processing";
+    statusEl.innerHTML = `<span class="mini-spinner" aria-hidden="true"></span><span>${text}</span>`;
+  };
+
+  renderProcessing(STEPS[0]);
+  const stepTimer = setInterval(() => {
+    stepIdx = Math.min(stepIdx + 1, STEPS.length - 1);
+    const label = statusEl.querySelector("span:last-child");
+    if (label) label.textContent = STEPS[stepIdx];
+  }, 1100);
 
   try {
     const res = await fetch(`${getBaseUrl()}/api/extension/jobs`, {
@@ -365,6 +388,8 @@ async function handleAddJob() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(capturedSnapshot),
     });
+
+    clearInterval(stepTimer);
 
     if (res.status === 401) {
       showView("view-auth");
@@ -376,16 +401,22 @@ async function handleAddJob() {
       throw new Error(data.error || "Failed to save job");
     }
 
-    btn.classList.add("btn-added");
-    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Added</span>`;
+    if (data.alreadyAnalyzed) {
+      statusEl.className = "action-status already";
+      statusEl.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>This job has already been analyzed in the past</span>`;
+    } else {
+      statusEl.className = "action-status added";
+      statusEl.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg><span>Added to JobLens</span>`;
+    }
   } catch (err) {
+    clearInterval(stepTimer);
+    statusEl.className = "action-status hidden";
+    btn.classList.remove("hidden", "btn-exit");
+    btn.disabled = false;
     setBanner(
       "error",
       err instanceof Error ? err.message : "Failed to save job"
     );
-    btn.textContent = "Add to JobLens";
-  } finally {
-    btn.disabled = false;
   }
 }
 

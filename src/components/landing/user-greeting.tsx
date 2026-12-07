@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { User } from "lucide-react";
 import { AccountDialog } from "@/components/account/account-dialog";
 
 interface UserGreetingProps {
@@ -31,10 +32,14 @@ export function UserGreeting({ name, email }: UserGreetingProps) {
       <button
         type="button"
         onClick={() => setAccountOpen(true)}
-        title="Open Account & Job Preferences"
-        className="hidden cursor-pointer rounded-full px-3 py-1.5 text-sm font-medium text-[#1d1d1f] transition hover:bg-black/5 sm:inline-flex sm:items-center sm:gap-1"
+        title="Open Account & Resumes"
+        aria-label="Open Account & Resumes"
+        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white text-[#1d1d1f] shadow-2xs transition hover:bg-black/5 sm:h-auto sm:w-auto sm:border-0 sm:bg-transparent sm:px-3 sm:py-1.5 sm:text-sm sm:font-medium sm:shadow-none"
       >
-        {greeting}, <span className="font-semibold">{displayName}</span>
+        <User className="h-4 w-4 sm:hidden" />
+        <span className="hidden sm:inline">
+          {greeting}, <span className="font-semibold">{displayName}</span>
+        </span>
       </button>
 
       <AccountDialog

@@ -93,6 +93,7 @@ export default function AnalyzePage() {
   );
   const [everNewIds, setEverNewIds] = useState<Set<string>>(() => new Set());
   const [showAllSavedJobs, setShowAllSavedJobs] = useState(false);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   useEffect(() => {
     fetch("/api/account")
@@ -530,10 +531,198 @@ export default function AnalyzePage() {
       return 0;
     });
 
+  const hasMobileLeftContent = jobStack.length > 0 || savedJobs.length > 0;
+
+  function renderFilterSortControls() {
+    return (
+      <>
+        {/* Search */}
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#86868b]" />
+          <input
+            type="text"
+            value={prefs.searchQuery}
+            onChange={(e) => updatePrefs({ searchQuery: e.target.value })}
+            placeholder="Search title, company, skill..."
+            className="w-full rounded-xl border border-black/10 bg-[#f5f5f7]/60 py-2 pr-3 pl-8.5 text-xs text-[#1d1d1f] placeholder:text-[#86868b] focus:border-[#7ce832] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        {/* Sort By (Bouncy Pill Toggler) */}
+        <div className="space-y-1.5">
+          <span className="block text-[10px] font-semibold tracking-wider text-[#6e6e73] uppercase">
+            Sort By
+          </span>
+          <div className="grid grid-cols-3 gap-1 rounded-full bg-black/5 p-1">
+            {(
+              [
+                { id: "recent", label: "Recent" },
+                { id: "score", label: "Best Fit" },
+                { id: "company", label: "Company" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => updatePrefs({ sortBy: opt.id })}
+                className={`cursor-pointer rounded-full px-2 py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  prefs.sortBy === opt.id
+                    ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
+                    : "text-[#6e6e73] hover:text-[#1d1d1f]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Fit Grade */}
+        <div className="space-y-1.5">
+          <span className="block text-[10px] font-semibold tracking-wider text-[#6e6e73] uppercase">
+            Fit Grade
+          </span>
+          <div className="grid grid-cols-5 gap-1 rounded-full bg-black/5 p-1">
+            <button
+              type="button"
+              onClick={() => updatePrefs({ fitGrades: [] })}
+              className={`cursor-pointer rounded-full py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                prefs.fitGrades.length === 0
+                  ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
+                  : "text-[#6e6e73] hover:text-[#1d1d1f]"
+              }`}
+            >
+              All
+            </button>
+            {(["A", "B", "C", "D"] as const).map((grade) => {
+              const active = prefs.fitGrades.includes(grade);
+              return (
+                <button
+                  key={grade}
+                  type="button"
+                  onClick={() =>
+                    updatePrefs((prev) => ({
+                      ...prev,
+                      fitGrades: active
+                        ? prev.fitGrades.filter((g) => g !== grade)
+                        : [...prev.fitGrades, grade],
+                    }))
+                  }
+                  className={`cursor-pointer rounded-full py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                    active
+                      ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
+                      : "text-[#6e6e73] hover:text-[#1d1d1f]"
+                  }`}
+                >
+                  {grade}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Minimum Fit Score */}
+        <div className="space-y-1.5">
+          <span className="block text-[10px] font-semibold tracking-wider text-[#6e6e73] uppercase">
+            Minimum Fit Score
+          </span>
+          <div className="grid grid-cols-4 gap-1 rounded-full bg-black/5 p-1">
+            {(
+              [
+                { val: 0, label: "Any" },
+                { val: 50, label: "50%+" },
+                { val: 70, label: "70%+" },
+                { val: 80, label: "80%+" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.val}
+                type="button"
+                onClick={() => updatePrefs({ minScore: opt.val })}
+                className={`cursor-pointer rounded-full py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  prefs.minScore === opt.val
+                    ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
+                    : "text-[#6e6e73] hover:text-[#1d1d1f]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Visa Risk */}
+        <div className="space-y-1.5">
+          <span className="block text-[10px] font-semibold tracking-wider text-[#6e6e73] uppercase">
+            Visa Risk
+          </span>
+          <div className="grid grid-cols-4 gap-1 rounded-full bg-black/5 p-1">
+            {(
+              [
+                { id: "all", label: "All" },
+                { id: "low", label: "Low" },
+                { id: "medium", label: "Med" },
+                { id: "high", label: "High" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => updatePrefs({ visaRisk: opt.id })}
+                className={`cursor-pointer rounded-full py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                  prefs.visaRisk === opt.id
+                    ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
+                    : "text-[#6e6e73] hover:text-[#1d1d1f]"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Favorites Only Switch */}
+        <div className="flex items-center justify-between border-t border-black/6 pt-3">
+          <span className="flex items-center gap-1.5 text-xs font-medium text-[#1d1d1f]">
+            <Heart
+              className={`h-3.5 w-3.5 ${
+                prefs.favoritesOnly
+                  ? "fill-rose-500 text-rose-500"
+                  : "text-[#6e6e73]"
+              }`}
+            />
+            Favorites Only
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={prefs.favoritesOnly}
+            aria-label="Show favorites only"
+            onClick={() =>
+              updatePrefs((prev) => ({
+                ...prev,
+                favoritesOnly: !prev.favoritesOnly,
+              }))
+            }
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 ${
+              prefs.favoritesOnly ? "bg-rose-500" : "bg-[#e5e5ea]"
+            }`}
+          >
+            <span
+              className={`h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+                prefs.favoritesOnly ? "translate-x-5" : "translate-x-0"
+              }`}
+            />
+          </button>
+        </div>
+      </>
+    );
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-[#1d1d1f]">
+        <h1 className="text-2xl font-semibold tracking-tight text-[#1d1d1f] sm:text-3xl">
           Job Analytics
         </h1>
         <p className="mt-1 text-sm text-[#6e6e73]">
@@ -594,8 +783,12 @@ export default function AnalyzePage() {
 
       {/* Split Screen: Left Scrollable Queue + Filter/Sort, Right Full-Height Past Job Searches List */}
       <div className="grid items-start gap-6 lg:grid-cols-12">
-        {/* Left Column — Independently Scrollable: Processing Stack -> Extension Queue -> Filter & Sort */}
-        <div className="space-y-6 lg:col-span-4 lg:-mx-8 lg:-mt-2 lg:h-[calc(100vh-160px)] lg:overflow-y-auto lg:px-8 lg:pt-2 lg:pb-8">
+        {/* Left Column — Independently Scrollable on Desktop; Compact Queue Only on Mobile */}
+        <div
+          className={`space-y-6 lg:col-span-4 lg:-mx-8 lg:-mt-2 lg:h-[calc(100vh-160px)] lg:overflow-y-auto lg:px-8 lg:pt-2 lg:pb-8 ${
+            hasMobileLeftContent ? "block" : "hidden lg:block"
+          }`}
+        >
           {/* Light Apple-Style Rolling Stacked Progress Deck */}
           {jobStack.length > 0 && (() => {
             const activeIdx = jobStack.findIndex(
@@ -606,9 +799,18 @@ export default function AnalyzePage() {
             );
             const currentIdx =
               activeIdx === -1 ? jobStack.length - 1 : activeIdx;
+            const remainingCount = Math.max(1, jobStack.length - currentIdx);
+            const stackHeightClass =
+              remainingCount === 1
+                ? "h-[136px]"
+                : remainingCount === 2
+                  ? "h-[154px]"
+                  : "h-[172px]";
 
             return (
-              <div className="animate-stack-reveal relative h-[182px]">
+              <div
+                className={`animate-stack-reveal relative transition-[height] duration-300 ease-out ${stackHeightClass}`}
+              >
                 {jobStack.map((card, idx) => {
                   const depth = idx - currentIdx;
                   const isCompleted = depth < 0;
@@ -741,8 +943,8 @@ export default function AnalyzePage() {
             );
           })()}
 
-          {savedJobs.length > 0 && (
-            <div className="rounded-3xl border border-black/5 bg-white p-6 shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
+          {jobStack.length === 0 && savedJobs.length > 0 && (
+            <div className="animate-stack-reveal rounded-3xl border border-black/5 bg-white p-6 shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-[#1d1d1f]">
@@ -808,8 +1010,8 @@ export default function AnalyzePage() {
             </div>
           )}
 
-          {/* Filter & Sort Card */}
-          <div className="flex flex-col gap-4 rounded-3xl border border-black/5 bg-white p-6 shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
+          {/* Filter & Sort Card (Desktop Only — Mobile uses Popup Dialog) */}
+          <div className="hidden flex-col gap-4 rounded-3xl border border-black/5 bg-white p-6 shadow-[0_8px_30px_rgba(0,0,0,0.04)] lg:flex">
             <div className="flex h-7 items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-[#4ca812]" />
@@ -833,191 +1035,13 @@ export default function AnalyzePage() {
               </button>
             </div>
 
-            {/* Search */}
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#86868b]" />
-              <input
-                type="text"
-                value={prefs.searchQuery}
-                onChange={(e) => updatePrefs({ searchQuery: e.target.value })}
-                placeholder="Search title, company, skill..."
-                className="w-full rounded-xl border border-black/10 bg-[#f5f5f7]/60 py-2 pr-3 pl-8.5 text-xs text-[#1d1d1f] placeholder:text-[#86868b] focus:border-[#7ce832] focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            {/* Sort By (Bouncy Pill Toggler) */}
-            <div className="space-y-1.5">
-              <span className="block text-[10px] font-semibold tracking-wider text-[#6e6e73] uppercase">
-                Sort By
-              </span>
-              <div className="grid grid-cols-3 gap-1 rounded-full bg-black/5 p-1">
-                {(
-                  [
-                    { id: "recent", label: "Recent" },
-                    { id: "score", label: "Best Fit" },
-                    { id: "company", label: "Company" },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => updatePrefs({ sortBy: opt.id })}
-                    className={`cursor-pointer rounded-full px-2 py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                      prefs.sortBy === opt.id
-                        ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
-                        : "text-[#6e6e73] hover:text-[#1d1d1f]"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Fit Grade */}
-            <div className="space-y-1.5">
-              <span className="block text-[10px] font-semibold tracking-wider text-[#6e6e73] uppercase">
-                Fit Grade
-              </span>
-              <div className="grid grid-cols-5 gap-1 rounded-full bg-black/5 p-1">
-                <button
-                  type="button"
-                  onClick={() => updatePrefs({ fitGrades: [] })}
-                  className={`cursor-pointer rounded-full py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                    prefs.fitGrades.length === 0
-                      ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
-                      : "text-[#6e6e73] hover:text-[#1d1d1f]"
-                  }`}
-                >
-                  All
-                </button>
-                {(["A", "B", "C", "D"] as const).map((grade) => {
-                  const active = prefs.fitGrades.includes(grade);
-                  return (
-                    <button
-                      key={grade}
-                      type="button"
-                      onClick={() =>
-                        updatePrefs((prev) => ({
-                          ...prev,
-                          fitGrades: active
-                            ? prev.fitGrades.filter((g) => g !== grade)
-                            : [...prev.fitGrades, grade],
-                        }))
-                      }
-                      className={`cursor-pointer rounded-full py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                        active
-                          ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
-                          : "text-[#6e6e73] hover:text-[#1d1d1f]"
-                      }`}
-                    >
-                      {grade}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Minimum Fit Score */}
-            <div className="space-y-1.5">
-              <span className="block text-[10px] font-semibold tracking-wider text-[#6e6e73] uppercase">
-                Minimum Fit Score
-              </span>
-              <div className="grid grid-cols-4 gap-1 rounded-full bg-black/5 p-1">
-                {(
-                  [
-                    { val: 0, label: "Any" },
-                    { val: 50, label: "50%+" },
-                    { val: 70, label: "70%+" },
-                    { val: 80, label: "80%+" },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.val}
-                    type="button"
-                    onClick={() => updatePrefs({ minScore: opt.val })}
-                    className={`cursor-pointer rounded-full py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                      prefs.minScore === opt.val
-                        ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
-                        : "text-[#6e6e73] hover:text-[#1d1d1f]"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Visa Risk */}
-            <div className="space-y-1.5">
-              <span className="block text-[10px] font-semibold tracking-wider text-[#6e6e73] uppercase">
-                Visa Risk
-              </span>
-              <div className="grid grid-cols-4 gap-1 rounded-full bg-black/5 p-1">
-                {(
-                  [
-                    { id: "all", label: "All" },
-                    { id: "low", label: "Low" },
-                    { id: "medium", label: "Med" },
-                    { id: "high", label: "High" },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => updatePrefs({ visaRisk: opt.id })}
-                    className={`cursor-pointer rounded-full py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                      prefs.visaRisk === opt.id
-                        ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
-                        : "text-[#6e6e73] hover:text-[#1d1d1f]"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Favorites Only Switch */}
-            <div className="flex items-center justify-between border-t border-black/6 pt-3">
-              <span className="flex items-center gap-1.5 text-xs font-medium text-[#1d1d1f]">
-                <Heart
-                  className={`h-3.5 w-3.5 ${
-                    prefs.favoritesOnly
-                      ? "fill-rose-500 text-rose-500"
-                      : "text-[#6e6e73]"
-                  }`}
-                />
-                Favorites Only
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={prefs.favoritesOnly}
-                aria-label="Show favorites only"
-                onClick={() =>
-                  updatePrefs((prev) => ({
-                    ...prev,
-                    favoritesOnly: !prev.favoritesOnly,
-                  }))
-                }
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200 ${
-                  prefs.favoritesOnly ? "bg-rose-500" : "bg-[#e5e5ea]"
-                }`}
-              >
-                <span
-                  className={`h-5 w-5 rounded-full bg-white shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-                    prefs.favoritesOnly ? "translate-x-5" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </div>
+            {renderFilterSortControls()}
           </div>
         </div>
 
         {/* Right Panel — Past Job Searches Fitting Till Extreme Bottom of Screen */}
-        <div className="flex h-[calc(100vh-168px)] min-h-[540px] flex-col rounded-t-3xl rounded-b-none border border-b-0 border-black/5 bg-white shadow-[0_8px_30px_rgba(0,0,0,0.04)] lg:col-span-8">
-          <div className="flex items-center justify-between gap-3 border-b border-black/5 px-6 py-4">
+        <div className="flex h-[calc(100dvh-188px)] min-h-[420px] flex-col rounded-t-3xl rounded-b-none border border-b-0 border-black/5 bg-white shadow-[0_8px_30px_rgba(0,0,0,0.04)] sm:h-[calc(100vh-168px)] sm:min-h-[540px] lg:col-span-8">
+          <div className="flex items-center justify-between gap-3 border-b border-black/5 px-4 py-3.5 sm:px-6 sm:py-4">
             <div>
               <p className="text-sm font-semibold text-[#1d1d1f]">
                 Past Job Searches
@@ -1028,6 +1052,18 @@ export default function AnalyzePage() {
                   : `${displayedAnalyses.length} analyzed role${displayedAnalyses.length === 1 ? "" : "s"}`}
               </p>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setMobileFilterOpen(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-[#f5f5f7] px-3.5 py-1.5 text-xs font-semibold text-[#1d1d1f] transition hover:bg-black/8 lg:hidden"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#4ca812]" />
+              <span>Filter</span>
+              {hasActiveFilters && (
+                <span className="h-2 w-2 rounded-full bg-[#4ca812]" />
+              )}
+            </button>
           </div>
 
           <div className="flex-1 divide-y divide-black/5 overflow-y-auto">
@@ -1069,12 +1105,18 @@ export default function AnalyzePage() {
                       isMenuOpen ? "z-30" : "z-0"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-3 px-4 py-4.5 sm:px-5">
+                    <div
+                      onClick={() => toggleExpand(rowKey)}
+                      className="flex cursor-pointer items-start justify-between gap-3 px-4 py-4.5 sm:px-5"
+                    >
                       {/* Extreme Left: Expand Button + 3-Line Job Summary */}
                       <div className="flex min-w-0 items-start gap-2.5">
                         <button
                           type="button"
-                          onClick={() => toggleExpand(rowKey)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleExpand(rowKey);
+                          }}
                           title={isExpanded ? "Collapse details" : "Expand details"}
                           aria-label="Toggle detailed analysis"
                           className="mt-0.5 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#6e6e73] transition hover:bg-black/5 hover:text-[#1d1d1f]"
@@ -1139,6 +1181,7 @@ export default function AnalyzePage() {
                                 href={item.job.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
                                 className="inline-flex items-center gap-1 rounded-full border border-black/10 bg-[#f5f5f7] px-2.5 py-0.5 text-[11px] font-medium text-[#0071e3] transition hover:bg-blue-50"
                               >
                                 Posting <ExternalLink className="h-2.5 w-2.5" />
@@ -1149,7 +1192,10 @@ export default function AnalyzePage() {
                       </div>
 
                       {/* Right Actions: Favorite + Chat Icon + 3-Dot More Menu */}
-                      <div className="relative flex shrink-0 items-center gap-1">
+                      <div
+                        className="relative flex shrink-0 items-center gap-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <button
                           type="button"
                           disabled={!item.id}
@@ -1377,6 +1423,61 @@ export default function AnalyzePage() {
           </div>
         </div>
       </div>
+
+      {mobileFilterOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 lg:hidden"
+          onClick={() => setMobileFilterOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filter and Sort"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-stack-reveal flex max-h-[88vh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-3xl border border-black/8 bg-white p-5 shadow-[0_24px_80px_rgba(0,0,0,0.18)]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-[#4ca812]" />
+                <span className="text-sm font-semibold text-[#1d1d1f]">
+                  Filter &amp; Sort
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={() => updatePrefs(DEFAULT_PREFS)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-black/5 px-2.5 py-1 text-[11px] font-medium text-[#6e6e73] transition hover:bg-black/10 hover:text-[#1d1d1f]"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Reset
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setMobileFilterOpen(false)}
+                  aria-label="Close filter dialog"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-black/5 text-[#6e6e73] transition hover:bg-black/10 hover:text-[#1d1d1f]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {renderFilterSortControls()}
+
+            <button
+              type="button"
+              onClick={() => setMobileFilterOpen(false)}
+              className="mt-1 w-full cursor-pointer rounded-full border border-[#7ce832] bg-[#8bf442] py-2.5 text-xs font-semibold text-[#111827] shadow-2xs transition hover:bg-[#7ee934]"
+            >
+              Show {displayedAnalyses.length} Result
+              {displayedAnalyses.length === 1 ? "" : "s"}
+            </button>
+          </div>
+        </div>
+      )}
 
       <ResumeRequiredDialog
         open={

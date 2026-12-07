@@ -141,6 +141,51 @@ export async function invokeGemini(
     : new Error("All Gemini models failed");
 }
 
+function sanitizeJsonStringLiterals(raw: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (escaped) {
+      out += ch;
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\" && inString) {
+      out += ch;
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      out += ch;
+      continue;
+    }
+    if (inString) {
+      if (ch === "\n") {
+        out += "\\n";
+        continue;
+      }
+      if (ch === "\r") {
+        out += "\\r";
+        continue;
+      }
+      if (ch === "\t") {
+        out += "\\t";
+        continue;
+      }
+      const code = ch.charCodeAt(0);
+      if (code < 0x20) {
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return out;
+}
+
 export function extractJsonFromModelText<T>(text: string): T {
   const cleaned = text
     .replace(/^```(?:json)?\s*/i, "")
@@ -148,7 +193,12 @@ export function extractJsonFromModelText<T>(text: string): T {
     .trim();
 
   const tryParse = (raw: string): unknown => {
-    const parsed = JSON.parse(raw);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = JSON.parse(sanitizeJsonStringLiterals(raw));
+    }
     if (Array.isArray(parsed)) {
       const textBlock = parsed.find(
         (p) =>

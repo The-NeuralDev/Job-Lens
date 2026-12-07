@@ -9,14 +9,17 @@ import {
   Check,
   Eye,
   EyeOff,
+  FileText,
   KeyRound,
   Loader2,
   LogOut,
   Plus,
   ShieldCheck,
+  UploadCloud,
   User,
   X,
 } from "lucide-react";
+import { useAppStore } from "@/stores/app-store";
 import type { AccountPayload } from "@/app/api/account/route";
 
 interface AccountDialogProps {
@@ -70,10 +73,14 @@ const EMPTY_ACCOUNT: AccountPayload = {
 };
 
 export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {
+  const { activeResume, resumes, setActiveResume, setResumes } = useAppStore();
   const [mounted, setMounted] = useState(false);
-  const [activeTab, setActiveTab] = useState<"about" | "preferences" | "apiKey">(
-    "about"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "about" | "preferences" | "resumes" | "apiKey"
+  >("about");
+  const [uploadingResume, setUploadingResume] = useState(false);
+  const [resumeError, setResumeError] = useState<string | null>(null);
+  const resumeInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState<AccountPayload>(EMPTY_ACCOUNT);
   const [initialForm, setInitialForm] = useState<AccountPayload>(EMPTY_ACCOUNT);
   const [roleInput, setRoleInput] = useState("");
@@ -111,11 +118,12 @@ export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {
       observer.disconnect();
       window.removeEventListener("resize", updateHeight);
     };
-  }, [open, activeTab, loading, form.targetRoles.length, error, testResult, removeApiKey]);
+  }, [open, activeTab, loading, form.targetRoles.length, error, testResult, removeApiKey, resumes.length, resumeError, uploadingResume]);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setResumeError(null);
     setSavedNotice(false);
     setApiKeyInput("");
     setShowApiKey(false);
@@ -134,7 +142,66 @@ export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {
         setError(err instanceof Error ? err.message : "Could not load account");
       })
       .finally(() => setLoading(false));
-  }, [open]);
+
+    if (resumes.length === 0) {
+      fetch("/api/resume/upload")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.resumes?.length) {
+            setResumes(data.resumes);
+            if (!activeResume) {
+              setActiveResume(data.resumes[0]);
+            }
+          }
+        })
+        .catch(() => null);
+    }
+  }, [open, resumes.length, activeResume, setActiveResume, setResumes]);
+
+  async function handleResumeUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setResumeError(null);
+
+    if (
+      !file.name.toLowerCase().endsWith(".pdf") &&
+      file.type !== "application/pdf"
+    ) {
+      setResumeError("Only PDF files are accepted. Please upload a resume PDF.");
+      if (resumeInputRef.current) resumeInputRef.current.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setResumeError("File exceeds the 5MB limit. Please upload a smaller PDF.");
+      if (resumeInputRef.current) resumeInputRef.current.value = "";
+      return;
+    }
+
+    setUploadingResume(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/resume/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Invalid resume PDF.");
+      }
+      if (data.resume) {
+        setActiveResume(data.resume);
+      }
+    } catch (err) {
+      setResumeError(
+        err instanceof Error ? err.message : "Failed to upload resume PDF."
+      );
+    } finally {
+      setUploadingResume(false);
+      if (resumeInputRef.current) resumeInputRef.current.value = "";
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -251,39 +318,51 @@ export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-black/8 bg-white shadow-[0_24px_80px_rgba(0,0,0,0.18)]"
+        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-black/8 bg-white shadow-[0_24px_80px_rgba(0,0,0,0.18)]"
       >
         {/* Top Bar with Toggler & Close */}
-        <div className="flex items-center justify-between gap-4 border-b border-black/8 px-6 py-4">
-          <div className="inline-flex items-center gap-1 rounded-full bg-black/5 p-1">
+        <div className="flex flex-col-reverse gap-3 border-b border-black/8 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-4">
+          <div className="flex w-full items-center gap-1 overflow-x-auto rounded-full bg-black/5 p-1 sm:w-auto">
             <button
               type="button"
               onClick={() => setActiveTab("about")}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:px-3.5 ${
                 activeTab === "about"
                   ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
                   : "text-[#6e6e73] hover:text-[#1d1d1f]"
               }`}
             >
               <User className="h-3.5 w-3.5" />
-              About You
+              About
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("preferences")}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:px-3.5 ${
                 activeTab === "preferences"
                   ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
                   : "text-[#6e6e73] hover:text-[#1d1d1f]"
               }`}
             >
               <Briefcase className="h-3.5 w-3.5" />
-              Job Preferences
+              Preferences
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("resumes")}
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:px-3.5 ${
+                activeTab === "resumes"
+                  ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
+                  : "text-[#6e6e73] hover:text-[#1d1d1f]"
+              }`}
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Resumes
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("apiKey")}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:px-3.5 ${
                 activeTab === "apiKey"
                   ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
                   : "text-[#6e6e73] hover:text-[#1d1d1f]"
@@ -294,7 +373,7 @@ export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {
             </button>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => signOut({ callbackUrl: "/" })}
@@ -336,6 +415,110 @@ export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {
               <div className="flex h-56 items-center justify-center text-xs text-[#6e6e73]">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 Loading your account details...
+              </div>
+            ) : activeTab === "resumes" ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/8 bg-[#f9fafb] p-4 text-xs">
+                  <div>
+                    <p className="font-semibold text-[#1d1d1f]">
+                      Resume Versions
+                    </p>
+                    <p className="mt-0.5 text-[#6e6e73]">
+                      Select which resume to use for job analysis or upload a
+                      new PDF.
+                    </p>
+                  </div>
+                  <div>
+                    <input
+                      ref={resumeInputRef}
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      onChange={handleResumeUpload}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingResume}
+                      onClick={() => resumeInputRef.current?.click()}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#7ce832] bg-[#8bf442] px-4 py-2 text-xs font-semibold text-[#111827] shadow-2xs transition hover:bg-[#7ee934] disabled:opacity-60"
+                    >
+                      {uploadingResume ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Scanning...
+                        </>
+                      ) : (
+                        <>
+                          <UploadCloud className="h-3.5 w-3.5" />
+                          Upload New Resume
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {resumeError && (
+                  <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700">
+                    {resumeError}
+                  </div>
+                )}
+
+                {resumes.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-[#6e6e73]">
+                    No resumes uploaded yet. Upload a PDF above to get started.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {resumes.map((res) => {
+                      const isSelected = activeResume?.id === res.id;
+                      return (
+                        <button
+                          key={res.id}
+                          type="button"
+                          onClick={() => setActiveResume(res)}
+                          className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left text-xs transition ${
+                            isSelected
+                              ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+                              : "border-black/8 bg-white text-[#1d1d1f] hover:bg-[#f5f5f7]"
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <FileText
+                              className={`h-4 w-4 shrink-0 ${
+                                isSelected
+                                  ? "text-emerald-600"
+                                  : "text-[#6e6e73]"
+                              }`}
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold">
+                                {res.fileName}
+                              </p>
+                              <p className="text-[11px] text-[#6e6e73]">
+                                Uploaded{" "}
+                                {new Date(res.createdAt).toLocaleDateString(
+                                  undefined,
+                                  {
+                                    month: "short",
+                                    day: "numeric",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  }
+                                )}
+                              </p>
+                            </div>
+                          </div>
+                          {isSelected && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                              <Check className="h-3 w-3" />
+                              Active
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             ) : activeTab === "apiKey" ? (
               <div className="space-y-4">

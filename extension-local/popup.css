@@ -310,17 +310,75 @@ textarea {
   }
 }
 
-.btn-accent.btn-added {
-  background: #dcfce7;
-  border-color: #86efac;
-  color: #166534;
-  box-shadow: 0 4px 14px rgba(34, 197, 94, 0.2);
-  animation: addedBounce 420ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+.action-slot {
+  position: relative;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
 }
 
-.btn-accent.btn-added svg {
+.btn-accent.btn-exit {
+  opacity: 0;
+  transform: scale(0.95);
+  pointer-events: none;
+}
+
+@keyframes statusPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.action-status {
+  width: 100%;
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  animation: statusPopIn 320ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.action-status.processing {
+  background: #f5f5f7;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  color: #1d1d1f;
+}
+
+.action-status.added {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+.action-status.already {
+  background: #e0f2fe;
+  border: 1px solid #7dd3fc;
+  color: #0369a1;
+}
+
+.action-status svg {
   width: 15px;
   height: 15px;
+  flex-shrink: 0;
+}
+
+.mini-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(0, 0, 0, 0.12);
+  border-top-color: #4ca812;
+  border-radius: 999px;
+  animation: spin 700ms linear infinite;
+  flex-shrink: 0;
 }
 
 .btn-ghost {
