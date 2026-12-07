@@ -38,6 +38,18 @@ describe("utils & gemini JSON parsing", () => {
     ).toEqual({ ok: true });
   });
 
+  it("unwraps multi-part Gemini content block arrays", () => {
+    const payload = JSON.stringify([
+      {
+        type: "text",
+        text: '```json\n{"title":"Software Engineer","company":"Warner Music Group"}\n```',
+      },
+    ]);
+    expect(
+      extractJsonFromModelText<{ title: string; company: string }>(payload)
+    ).toEqual({ title: "Software Engineer", company: "Warner Music Group" });
+  });
+
   it("throws when model output contains no valid JSON", () => {
     expect(() => extractJsonFromModelText("plain text only")).toThrow();
   });

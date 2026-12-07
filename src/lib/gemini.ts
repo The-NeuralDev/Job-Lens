@@ -103,9 +103,29 @@ export async function invokeGemini(
       const response = await model.invoke(prompt, {
         signal: AbortSignal.timeout(30_000),
       });
-      return typeof response.content === "string"
-        ? response.content
-        : JSON.stringify(response.content);
+      if (typeof response.content === "string") {
+        return response.content;
+      }
+      if (Array.isArray(response.content)) {
+        const textParts = response.content
+          .map((part) => {
+            if (typeof part === "string") return part;
+            if (
+              part &&
+              typeof part === "object" &&
+              "text" in part &&
+              typeof (part as { text?: unknown }).text === "string"
+            ) {
+              return (part as { text: string }).text;
+            }
+            return "";
+          })
+          .filter(Boolean);
+        if (textParts.length > 0) {
+          return textParts.join("\n");
+        }
+      }
+      return JSON.stringify(response.content);
     } catch (err) {
       lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
@@ -127,13 +147,30 @@ export function extractJsonFromModelText<T>(text: string): T {
     .replace(/\s*```$/i, "")
     .trim();
 
+  const tryParse = (raw: string): unknown => {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      const textBlock = parsed.find(
+        (p) =>
+          p &&
+          typeof p === "object" &&
+          "text" in p &&
+          typeof (p as { text?: unknown }).text === "string"
+      ) as { text: string } | undefined;
+      if (textBlock) {
+        return extractJsonFromModelText<T>(textBlock.text);
+      }
+    }
+    return parsed;
+  };
+
   try {
-    return JSON.parse(cleaned) as T;
+    return tryParse(cleaned) as T;
   } catch {
     const firstBrace = cleaned.indexOf("{");
     const lastBrace = cleaned.lastIndexOf("}");
     if (firstBrace !== -1 && lastBrace > firstBrace) {
-      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as T;
+      return tryParse(cleaned.slice(firstBrace, lastBrace + 1)) as T;
     }
     throw new Error("Failed to parse JSON from model response");
   }

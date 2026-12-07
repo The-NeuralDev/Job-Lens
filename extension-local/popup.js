@@ -97,13 +97,20 @@ function capturePageSnapshot() {
       semanticPane = semanticPane.parentElement;
     }
 
+    const validSemanticPane =
+      semanticPane &&
+      semanticPane !== document.body &&
+      (semanticPane.innerText || "").length < 30000
+        ? semanticPane
+        : null;
+
     rootEl =
-      document.querySelector('[data-view-name="job-details"]') ||
+      validSemanticPane ||
       document.querySelector(".jobs-details__main-content") ||
       document.querySelector(".two-pane-serp-page__detail-view") ||
       document.querySelector(".jobs-search__job-details") ||
       document.querySelector(".scaffold-layout__detail") ||
-      semanticPane ||
+      document.querySelector('[data-view-name="job-details"]') ||
       document.querySelector("main");
   } else {
     rootEl =
