@@ -127,4 +127,27 @@ describe("API security & product invariant regression tests", () => {
     const res = await POST(req);
     expect(res.status).toBe(401);
   });
+
+  it("GET /api/extension/session returns 401 when unauthenticated", async () => {
+    mockAuth.mockResolvedValueOnce(null);
+    const { GET } = await import("@/app/api/extension/session/route");
+    const res = await GET();
+    expect(res.status).toBe(401);
+    const data = await res.json();
+    expect(data.authenticated).toBe(false);
+  });
+
+  it("POST /api/extension/jobs rejects unauthenticated requests with 401", async () => {
+    mockAuth.mockResolvedValueOnce(null);
+    const { POST } = await import("@/app/api/extension/jobs/route");
+    const req = new Request("https://joblens.neuraldev.in/api/extension/jobs", {
+      method: "POST",
+      body: JSON.stringify({
+        title: "Software Engineer",
+        description: "A".repeat(80),
+      }),
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(401);
+  });
 });

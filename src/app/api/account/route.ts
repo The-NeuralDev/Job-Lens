@@ -5,6 +5,57 @@ import { decryptSecret, encryptSecret, maskApiKey } from "@/lib/crypto";
 import { FREE_JOB_ANALYSES_LIMIT } from "@/lib/gemini";
 import type { ParsedResume } from "@/types/resume";
 
+export interface AnalyzePreferences {
+  sortBy: "recent" | "score" | "company";
+  favoritesOnly: boolean;
+  fitGrades: string[];
+  visaRisk: "all" | "low" | "medium" | "high";
+  minScore: number;
+  searchQuery: string;
+}
+
+const DEFAULT_ANALYZE_PREFERENCES: AnalyzePreferences = {
+  sortBy: "recent",
+  favoritesOnly: false,
+  fitGrades: [],
+  visaRisk: "all",
+  minScore: 0,
+  searchQuery: "",
+};
+
+function sanitizeAnalyzePreferences(raw: unknown): AnalyzePreferences {
+  if (!raw || typeof raw !== "object") return DEFAULT_ANALYZE_PREFERENCES;
+  const obj = raw as Record<string, unknown>;
+  const sortBy =
+    obj.sortBy === "score" || obj.sortBy === "company" ? obj.sortBy : "recent";
+  const visaRisk =
+    obj.visaRisk === "low" ||
+    obj.visaRisk === "medium" ||
+    obj.visaRisk === "high"
+      ? obj.visaRisk
+      : "all";
+  const fitGrades = Array.isArray(obj.fitGrades)
+    ? obj.fitGrades.filter(
+        (g): g is string =>
+          typeof g === "string" && ["A", "B", "C", "D"].includes(g)
+      )
+    : [];
+  const minScore =
+    typeof obj.minScore === "number" &&
+    [0, 50, 70, 80].includes(obj.minScore)
+      ? obj.minScore
+      : 0;
+  return {
+    sortBy,
+    favoritesOnly: Boolean(obj.favoritesOnly),
+    fitGrades,
+    visaRisk,
+    minScore,
+    searchQuery:
+      typeof obj.searchQuery === "string" ? obj.searchQuery.slice(0, 120) : "",
+  };
+}
+
 export interface AccountPayload {
   name: string;
   email: string;
@@ -31,6 +82,7 @@ export interface AccountPayload {
   freeAnalysesRemaining: number;
   onboardingCompleted: boolean;
   githubSyncedFields: string[];
+  analyzePreferences?: AnalyzePreferences;
   googleApiKey?: string;
   removeGoogleApiKey?: boolean;
 }
@@ -112,6 +164,9 @@ export async function GET() {
       githubSyncedFields: Array.isArray(profile?.githubSyncedFields)
         ? (profile.githubSyncedFields as string[])
         : [],
+      analyzePreferences: sanitizeAnalyzePreferences(
+        profile?.analyzePreferences
+      ),
     };
 
     return NextResponse.json({ account });
@@ -184,6 +239,13 @@ export async function PUT(req: Request) {
         willingToRelocate: Boolean(body.willingToRelocate),
         visaSponsorship: Boolean(body.visaSponsorship),
         onboardingCompleted: Boolean(body.onboardingCompleted),
+        ...(body.analyzePreferences !== undefined
+          ? {
+              analyzePreferences: sanitizeAnalyzePreferences(
+                body.analyzePreferences
+              ) as object,
+            }
+          : {}),
         ...encryptedKeyUpdate,
       },
       update: {
@@ -235,6 +297,13 @@ export async function PUT(req: Request) {
           : {}),
         ...(body.onboardingCompleted !== undefined
           ? { onboardingCompleted: Boolean(body.onboardingCompleted) }
+          : {}),
+        ...(body.analyzePreferences !== undefined
+          ? {
+              analyzePreferences: sanitizeAnalyzePreferences(
+                body.analyzePreferences
+              ) as object,
+            }
           : {}),
         ...encryptedKeyUpdate,
       },
@@ -288,6 +357,9 @@ export async function PUT(req: Request) {
         githubSyncedFields: Array.isArray(saved.githubSyncedFields)
           ? (saved.githubSyncedFields as string[])
           : [],
+        analyzePreferences: sanitizeAnalyzePreferences(
+          saved.analyzePreferences
+        ),
       },
     });
   } catch (err) {

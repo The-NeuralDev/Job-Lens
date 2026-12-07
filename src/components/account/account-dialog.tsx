@@ -59,6 +59,14 @@ const EMPTY_ACCOUNT: AccountPayload = {
   freeAnalysesRemaining: 2,
   onboardingCompleted: false,
   githubSyncedFields: [],
+  analyzePreferences: {
+    sortBy: "recent",
+    favoritesOnly: false,
+    fitGrades: [],
+    visaRisk: "all",
+    minScore: 0,
+    searchQuery: "",
+  },
 };
 
 export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {

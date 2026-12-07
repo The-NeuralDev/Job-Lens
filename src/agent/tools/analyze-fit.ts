@@ -94,15 +94,56 @@ ${job.description.slice(0, 8000)}
   const content = await invokeGemini(prompt, { temperature: 0.2 });
 
   const parsed =
-    extractJsonFromModelText<Omit<JobAnalysisResult, "job">>(content);
+    extractJsonFromModelText<Partial<Omit<JobAnalysisResult, "job">>>(content);
 
-  const sel = Math.max(0, Math.min(100, Math.round(parsed.selectionProbability)));
+  const rawSel = Number(parsed?.selectionProbability);
+  const sel = Number.isFinite(rawSel)
+    ? Math.max(0, Math.min(100, Math.round(rawSel)))
+    : 50;
   const rej = 100 - sel;
 
+  const validGrades = new Set(["A", "B", "C", "D", "F"]);
+  const fitGrade =
+    typeof parsed?.fitGrade === "string" && validGrades.has(parsed.fitGrade)
+      ? (parsed.fitGrade as JobAnalysisResult["fitGrade"])
+      : sel >= 80
+        ? "A"
+        : sel >= 65
+          ? "B"
+          : sel >= 50
+            ? "C"
+            : sel >= 35
+              ? "D"
+              : "F";
+
   return {
-    ...parsed,
     selectionProbability: sel,
     rejectionProbability: rej,
+    fitGrade,
+    matchedSkills: Array.isArray(parsed?.matchedSkills)
+      ? parsed.matchedSkills
+      : [],
+    missingSkills: Array.isArray(parsed?.missingSkills)
+      ? parsed.missingSkills
+      : [],
+    partialSkills: Array.isArray(parsed?.partialSkills)
+      ? parsed.partialSkills
+      : [],
+    experienceMatch: parsed?.experienceMatch ?? {
+      requiredYears: 0,
+      candidateYears: 0,
+      assessment: "",
+    },
+    immigrationAndWorkAuth: parsed?.immigrationAndWorkAuth,
+    strengths: Array.isArray(parsed?.strengths) ? parsed.strengths : [],
+    redFlags: Array.isArray(parsed?.redFlags) ? parsed.redFlags : [],
+    recommendations: Array.isArray(parsed?.recommendations)
+      ? parsed.recommendations
+      : [],
+    executiveSummary:
+      typeof parsed?.executiveSummary === "string"
+        ? parsed.executiveSummary
+        : "",
     job,
   };
 }
