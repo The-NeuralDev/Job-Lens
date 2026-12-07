@@ -194,6 +194,15 @@ export async function POST(req: Request) {
         );
       };
 
+      // Send SSE comment heartbeats every 12s so Cloudflare Proxy never drops idle streams at 100s
+      const heartbeat = setInterval(() => {
+        try {
+          controller.enqueue(encoder.encode(": keepalive\n\n"));
+        } catch {
+          // Stream already closed
+        }
+      }, 12_000);
+
       try {
         const analysisSession = await prisma.analysisSession.create({
           data: {
@@ -365,6 +374,7 @@ export async function POST(req: Request) {
           err instanceof Error ? err.message : "Unexpected agent error";
         send("error", { message: msg });
       } finally {
+        clearInterval(heartbeat);
         controller.close();
       }
     },

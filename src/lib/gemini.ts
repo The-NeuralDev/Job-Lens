@@ -7,9 +7,9 @@ export const FREE_JOB_ANALYSES_LIMIT = 2;
 
 const MODEL_FALLBACK_CHAIN = [
   "gemini-3.5-flash-lite",
+  "gemini-flash-lite-latest",
   "gemini-3.6-flash",
-  "gemini-3.7-flash",
-  "gemini-3.8-flash",
+  "gemini-flash-latest",
 ];
 
 export async function resolveGoogleApiKey(
@@ -100,14 +100,16 @@ export async function invokeGemini(
         maxRetries: 0,
         apiKey,
       });
-      const response = await model.invoke(prompt);
+      const response = await model.invoke(prompt, {
+        signal: AbortSignal.timeout(30_000),
+      });
       return typeof response.content === "string"
         ? response.content
         : JSON.stringify(response.content);
     } catch (err) {
       lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
-      if (/503|429|404|UNAVAILABLE|overloaded/i.test(msg)) {
+      if (/503|429|404|UNAVAILABLE|overloaded|timeout|aborted/i.test(msg)) {
         continue;
       }
       throw err;
