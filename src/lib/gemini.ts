@@ -97,7 +97,7 @@ export async function invokeGemini(
       const model = getGeminiModel({
         temperature: options?.temperature ?? 0.2,
         model: modelName,
-        maxRetries: 1,
+        maxRetries: 0,
         apiKey,
       });
       const response = await model.invoke(prompt);

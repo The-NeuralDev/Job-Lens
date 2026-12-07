@@ -88,10 +88,77 @@ function extractVerbatimJsonLdDescription(jsonLd: unknown[]): string {
   return "";
 }
 
+function extractStructuredJsonLdJob(
+  jsonLd: unknown[],
+  fallbackUrl?: string
+): ExtractedExtensionJob | null {
+  for (const item of jsonLd) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    if (obj["@type"] !== "JobPosting") continue;
+
+    const title = typeof obj.title === "string" ? obj.title.trim() : "";
+    const org = obj.hiringOrganization as Record<string, unknown> | undefined;
+    const company =
+      org && typeof org.name === "string" ? org.name.trim() : "";
+    const rawDesc =
+      typeof obj.description === "string" ? obj.description : "";
+
+    let location = "";
+    const locObj = Array.isArray(obj.jobLocation)
+      ? (obj.jobLocation[0] as Record<string, unknown> | undefined)
+      : (obj.jobLocation as Record<string, unknown> | undefined);
+    const addr = locObj?.address as Record<string, unknown> | undefined;
+    if (addr) {
+      location = [addr.addressLocality, addr.addressRegion, addr.addressCountry]
+        .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+        .join(", ");
+    }
+
+    const $ = cheerio.load(rawDesc);
+    const cleanDesc = $.text()
+      .replace(/[ \t]+/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+
+    if (title && company && cleanDesc.length >= 200) {
+      return {
+        isJobPosting: true,
+        rejectionReason: "",
+        title,
+        company,
+        location: location || "Not specified",
+        employmentType:
+          typeof obj.employmentType === "string"
+            ? obj.employmentType
+            : "Not specified",
+        seniorityLevel: "Not specified",
+        salaryRange: "",
+        requiredYearsExperience: 0,
+        requiredSkills: [],
+        preferredSkills: [],
+        responsibilities: [],
+        description: cleanDesc,
+      };
+    }
+  }
+  void fallbackUrl;
+  return null;
+}
+
 export async function extractJobFromSnapshotWithLLM(
   snapshot: ExtensionPageSnapshot
 ): Promise<ExtractedExtensionJob> {
   const structuredInput = buildCheerioSnapshotJson(snapshot);
+
+  // Instant 0ms fast-path when Schema.org JobPosting JSON-LD is already complete
+  const jsonLdFast = extractStructuredJsonLdJob(
+    structuredInput.jsonLd,
+    snapshot.url
+  );
+  if (jsonLdFast) {
+    return jsonLdFast;
+  }
 
   const prompt = `You are a strict job-posting parser. Given a JSON snapshot extracted via Cheerio from a browser tab, extract the exact structured metadata for the job posting.
 
@@ -117,7 +184,7 @@ Page JSON Snapshot:
 ${JSON.stringify(
   {
     ...structuredInput,
-    contentText: structuredInput.contentText.slice(0, 18000),
+    contentText: structuredInput.contentText.slice(0, 5000),
   },
   null,
   2

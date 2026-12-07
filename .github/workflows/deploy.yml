@@ -1,4 +1,4 @@
-name: CD — Deploy Production to Raspberry Pi 5 (Coolify)
+name: CD — Production Deployment
 
 on:
   push:
