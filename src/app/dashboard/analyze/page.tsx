@@ -154,14 +154,29 @@ export default function AnalyzePage() {
 
   useEffect(() => {
     const loadJobs = () => {
-      fetch("/api/jobs/analyze")
-        .then((r) => (r.ok ? r.json() : null))
+      fetch("/api/jobs/analyze", { cache: "no-store" })
+        .then(async (r) => {
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({}));
+            throw new Error(err.error || "Failed to load job analyses");
+          }
+          return r.json();
+        })
         .then((data) => {
           if (data?.analyses) {
             setAnalyses(data.analyses);
           }
           if (Array.isArray(data?.savedJobs)) {
             setSavedJobs(data.savedJobs);
+          }
+        })
+        .catch((err) => {
+          if (useAppStore.getState().analyses.length === 0) {
+            setError(
+              err instanceof Error
+                ? err.message
+                : "Could not load your job analyses. Please refresh."
+            );
           }
         })
         .finally(() => setLoadingList(false));
@@ -385,7 +400,12 @@ export default function AnalyzePage() {
               );
             }
             if (newResults.length > 0) {
-              setAnalyses([...newResults, ...analyses]);
+              const latest = useAppStore.getState().analyses;
+              const newIds = new Set(newResults.map((r) => r.id).filter(Boolean));
+              setAnalyses([
+                ...newResults,
+                ...latest.filter((a) => !a.id || !newIds.has(a.id)),
+              ]);
               setNewlyAddedIds((prev) => {
                 const next = new Set(prev);
                 for (const r of newResults) {
