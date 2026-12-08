@@ -110,3 +110,53 @@ body {
 .animate-stack-reveal {
   animation: stackDeckReveal 400ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
+
+@keyframes sheetBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-sheet-backdrop {
+  animation: sheetBackdropIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sheetSlideUp {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 380ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  will-change: transform;
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-responsive-sheet {
+  animation: sheetSlideUp 380ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  will-change: transform;
+}
+
+@media (min-width: 640px) {
+  .animate-responsive-sheet {
+    animation: modalPopIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+  }
+}

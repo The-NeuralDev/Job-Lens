@@ -310,7 +310,7 @@ export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
+      className="animate-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/35 p-0 sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -318,93 +318,103 @@ export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-black/8 bg-white shadow-[0_24px_80px_rgba(0,0,0,0.18)]"
+        className="animate-responsive-sheet flex max-h-[92dvh] w-full max-w-full min-w-0 flex-col overflow-hidden rounded-t-3xl rounded-b-none border border-black/8 bg-white shadow-[0_24px_80px_rgba(0,0,0,0.18)] sm:max-h-[88vh] sm:max-w-2xl sm:rounded-3xl"
       >
+        {/* iOS Sheet Grabber (Mobile) */}
+        <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+          <span className="h-1 w-10 rounded-full bg-black/15" />
+        </div>
+
         {/* Top Bar with Toggler & Close */}
-        <div className="flex flex-col-reverse gap-3 border-b border-black/8 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-4">
-          <div className="flex w-full items-center gap-1 overflow-x-auto rounded-full bg-black/5 p-1 sm:w-auto">
+        <div className="flex min-w-0 flex-col-reverse gap-2.5 border-b border-black/8 px-4 pt-2 pb-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-4">
+          <div className="grid w-full min-w-0 grid-cols-4 gap-1 rounded-full bg-black/5 p-1 sm:inline-flex sm:w-auto">
             <button
               type="button"
               onClick={() => setActiveTab("about")}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:px-3.5 ${
+              className={`inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:px-3.5 sm:text-xs ${
                 activeTab === "about"
                   ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
                   : "text-[#6e6e73] hover:text-[#1d1d1f]"
               }`}
             >
-              <User className="h-3.5 w-3.5" />
-              About
+              <User className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">About</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("preferences")}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:px-3.5 ${
+              className={`inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:px-3.5 sm:text-xs ${
                 activeTab === "preferences"
                   ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
                   : "text-[#6e6e73] hover:text-[#1d1d1f]"
               }`}
             >
-              <Briefcase className="h-3.5 w-3.5" />
-              Preferences
+              <Briefcase className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Prefs</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("resumes")}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:px-3.5 ${
+              className={`inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:px-3.5 sm:text-xs ${
                 activeTab === "resumes"
                   ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
                   : "text-[#6e6e73] hover:text-[#1d1d1f]"
               }`}
             >
-              <FileText className="h-3.5 w-3.5" />
-              Resumes
+              <FileText className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Resumes</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("apiKey")}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:px-3.5 ${
+              className={`inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] sm:px-3.5 sm:text-xs ${
                 activeTab === "apiKey"
                   ? "scale-[1.02] bg-white text-[#1d1d1f] shadow-2xs"
                   : "text-[#6e6e73] hover:text-[#1d1d1f]"
               }`}
             >
-              <KeyRound className="h-3.5 w-3.5" />
-              API Key
+              <KeyRound className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">API Key</span>
             </button>
           </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => signOut({ callbackUrl: "/" })}
-              title="Sign out"
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/70 px-3 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-100"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign out
-            </button>
+          <div className="flex shrink-0 items-center justify-between gap-2 sm:justify-end">
+            <span className="text-xs font-semibold text-[#1d1d1f] sm:hidden">
+              Account
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => signOut({ callbackUrl: "/" })}
+                title="Sign out"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/70 px-3 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-100"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign out
+              </button>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close account dialog"
-              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/5 text-[#6e6e73] transition hover:bg-black/10 hover:text-[#1d1d1f]"
-            >
-              <X className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close account dialog"
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/5 text-[#6e6e73] transition hover:bg-black/10 hover:text-[#1d1d1f]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Form Body with Smooth Bouncy Height Transition */}
-        <form onSubmit={handleSave} className="flex flex-col overflow-hidden">
+        <form onSubmit={handleSave} className="flex min-w-0 flex-col overflow-hidden">
           <div
             style={{
               height: bodyHeight !== null ? `${bodyHeight}px` : "auto",
               transition: "height 440ms cubic-bezier(0.34, 1.56, 0.64, 1)",
             }}
-            className="overflow-y-auto"
+            className="min-w-0 overflow-x-hidden overflow-y-auto"
           >
-            <div ref={contentRef} className="space-y-4 px-6 py-5">
+            <div ref={contentRef} className="min-w-0 space-y-4 px-4 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5">
             {error && (
               <div className="rounded-2xl border border-rose-200 bg-rose-50/90 px-4 py-2.5 text-xs text-rose-700">
                 {error}

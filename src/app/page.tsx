@@ -14,7 +14,7 @@ export default async function LandingPage() {
   return (
     <div className="min-h-screen bg-[#f5f5f7] text-[#1d1d1f]">
       {/* Minimal Header */}
-      <header className="sticky top-0 z-30 bg-[#f5f5f7]/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-black/[0.05] bg-[#f5f5f7]/55 backdrop-blur-2xl backdrop-saturate-150 supports-[backdrop-filter]:bg-[#f5f5f7]/45">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link
             href="/"

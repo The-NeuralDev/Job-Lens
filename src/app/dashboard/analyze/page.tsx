@@ -720,7 +720,7 @@ export default function AnalyzePage() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-[#1d1d1f] sm:text-3xl">
           Job Analytics
@@ -782,10 +782,10 @@ export default function AnalyzePage() {
       )}
 
       {/* Split Screen: Left Scrollable Queue + Filter/Sort, Right Full-Height Past Job Searches List */}
-      <div className="grid items-start gap-6 lg:grid-cols-12">
+      <div className="grid min-w-0 items-start gap-4 sm:gap-6 lg:grid-cols-12">
         {/* Left Column — Independently Scrollable on Desktop; Compact Queue Only on Mobile */}
         <div
-          className={`space-y-6 lg:col-span-4 lg:-mx-8 lg:-mt-2 lg:h-[calc(100vh-160px)] lg:overflow-y-auto lg:px-8 lg:pt-2 lg:pb-8 ${
+          className={`min-w-0 space-y-4 sm:space-y-6 lg:col-span-4 lg:-mx-8 lg:-mt-2 lg:h-[calc(100vh-160px)] lg:overflow-y-auto lg:px-8 lg:pt-2 lg:pb-8 ${
             hasMobileLeftContent ? "block" : "hidden lg:block"
           }`}
         >
@@ -1039,10 +1039,10 @@ export default function AnalyzePage() {
           </div>
         </div>
 
-        {/* Right Panel — Past Job Searches Fitting Till Extreme Bottom of Screen */}
-        <div className="flex h-[calc(100dvh-188px)] min-h-[420px] flex-col rounded-t-3xl rounded-b-none border border-b-0 border-black/5 bg-white shadow-[0_8px_30px_rgba(0,0,0,0.04)] sm:h-[calc(100vh-168px)] sm:min-h-[540px] lg:col-span-8">
-          <div className="flex items-center justify-between gap-3 border-b border-black/5 px-4 py-3.5 sm:px-6 sm:py-4">
-            <div>
+        {/* Right Panel — Single Native Scroll on Mobile; Full-Height Split Pane on Desktop */}
+        <div className="mb-6 flex h-auto min-w-0 flex-col rounded-3xl border border-black/5 bg-white shadow-[0_8px_30px_rgba(0,0,0,0.04)] lg:col-span-8 lg:mb-0 lg:h-[calc(100vh-168px)] lg:min-h-[540px] lg:rounded-t-3xl lg:rounded-b-none lg:border-b-0">
+          <div className="flex min-w-0 items-center justify-between gap-3 border-b border-black/5 px-4 py-3.5 sm:px-6 sm:py-4">
+            <div className="min-w-0">
               <p className="text-sm font-semibold text-[#1d1d1f]">
                 Past Job Searches
               </p>
@@ -1056,7 +1056,7 @@ export default function AnalyzePage() {
             <button
               type="button"
               onClick={() => setMobileFilterOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-[#f5f5f7] px-3.5 py-1.5 text-xs font-semibold text-[#1d1d1f] transition hover:bg-black/8 lg:hidden"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-black/10 bg-[#f5f5f7] px-3.5 py-2 text-xs font-semibold text-[#1d1d1f] transition hover:bg-black/8 lg:hidden"
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-[#4ca812]" />
               <span>Filter</span>
@@ -1066,7 +1066,7 @@ export default function AnalyzePage() {
             </button>
           </div>
 
-          <div className="flex-1 divide-y divide-black/5 overflow-y-auto">
+          <div className="divide-y divide-black/5 lg:flex-1 lg:overflow-y-auto">
             {loadingList ? (
               <div className="flex h-full items-center justify-center text-sm text-[#6e6e73]">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1107,10 +1107,10 @@ export default function AnalyzePage() {
                   >
                     <div
                       onClick={() => toggleExpand(rowKey)}
-                      className="flex cursor-pointer items-start justify-between gap-3 px-4 py-4.5 sm:px-5"
+                      className="flex min-w-0 cursor-pointer items-start justify-between gap-2.5 px-4 py-4 sm:gap-3 sm:px-5 sm:py-4.5"
                     >
                       {/* Extreme Left: Expand Button + 3-Line Job Summary */}
-                      <div className="flex min-w-0 items-start gap-2.5">
+                      <div className="flex min-w-0 flex-1 items-start gap-2 sm:gap-2.5">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1128,7 +1128,7 @@ export default function AnalyzePage() {
                           />
                         </button>
 
-                        <div className="min-w-0 space-y-1.5">
+                        <div className="min-w-0 flex-1 space-y-1.5">
                           <h3 className="flex items-center text-sm font-semibold text-[#1d1d1f]">
                             {item.id && everNewIds.has(item.id) && (
                               <span
@@ -1426,7 +1426,7 @@ export default function AnalyzePage() {
 
       {mobileFilterOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 lg:hidden"
+          className="animate-sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/35 p-0 lg:hidden"
           onClick={() => setMobileFilterOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -1434,8 +1434,13 @@ export default function AnalyzePage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="animate-stack-reveal flex max-h-[88vh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-3xl border border-black/8 bg-white p-5 shadow-[0_24px_80px_rgba(0,0,0,0.18)]"
+            className="animate-sheet-up flex max-h-[88dvh] w-full max-w-full min-w-0 flex-col gap-4 overflow-y-auto rounded-t-3xl rounded-b-none border border-black/8 bg-white px-5 pt-2.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-[0_24px_80px_rgba(0,0,0,0.18)]"
           >
+            {/* iOS Sheet Grabber */}
+            <div className="flex justify-center">
+              <span className="h-1 w-10 rounded-full bg-black/15" />
+            </div>
+
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-[#4ca812]" />
@@ -1470,7 +1475,7 @@ export default function AnalyzePage() {
             <button
               type="button"
               onClick={() => setMobileFilterOpen(false)}
-              className="mt-1 w-full cursor-pointer rounded-full border border-[#7ce832] bg-[#8bf442] py-2.5 text-xs font-semibold text-[#111827] shadow-2xs transition hover:bg-[#7ee934]"
+              className="mt-1 w-full cursor-pointer rounded-full border border-[#7ce832] bg-[#8bf442] py-3 text-xs font-semibold text-[#111827] shadow-2xs transition hover:bg-[#7ee934]"
             >
               Show {displayedAnalyses.length} Result
               {displayedAnalyses.length === 1 ? "" : "s"}
