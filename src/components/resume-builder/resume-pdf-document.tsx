@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from "@react-pdf/renderer";
+import { getResumeMetrics } from "@/lib/resume-layout-tokens";
 import type {
   ParsedResume,
   ResumeLayoutId,
@@ -17,6 +18,13 @@ interface ResumePdfProps {
   resume: ParsedResume;
   layout: ResumeLayoutId;
   styleConfig: ResumeStyleConfig;
+  pageSplitIndex?: number;
+}
+
+interface PdfBlock {
+  id: string;
+  isFirstInSection: boolean;
+  render: (showContHeading?: boolean) => React.ReactNode;
 }
 
 const PDF_BULLET_CHAR: Record<
@@ -54,106 +62,65 @@ export function ResumePdfDocument({
   resume,
   layout,
   styleConfig,
+  pageSplitIndex,
 }: ResumePdfProps) {
   const baseFont = mapPdfFont(styleConfig.fontFamily);
   const boldFont = mapPdfBoldFont(styleConfig.fontFamily);
   const accent = styleConfig.accentColor || "#0071e3";
   const hidden = new Set(styleConfig.hiddenSections ?? []);
   const bulletChar = PDF_BULLET_CHAR[styleConfig.bulletStyle ?? "dot"];
-  const pageTarget = styleConfig.pageTarget === 1 ? 1 : 2;
+  const metrics = getResumeMetrics(styleConfig);
+  const pageTarget = metrics.pageTarget;
   const skillStyle =
     styleConfig.skillStyle ??
     (layout === "minimal" || layout === "classic" ? "inline" : "chips");
 
-  const baseFontSize =
-    styleConfig.fontSize === "compact"
-      ? 9.2
-      : styleConfig.fontSize === "relaxed"
-        ? 11.2
-        : pageTarget === 1
-          ? 9.3
-          : 10.4;
-
-  const lineHeightValue =
-    styleConfig.lineHeight === "tight"
-      ? 1.28
-      : styleConfig.lineHeight === "airy"
-        ? 1.52
-        : pageTarget === 1
-          ? 1.35
-          : 1.44;
-
-  const paddingHorizontal =
-    styleConfig.margins === "narrow"
-      ? 26
-      : styleConfig.margins === "wide"
-        ? 48
-        : 40;
-
-  const paddingVertical =
-    styleConfig.margins === "narrow"
-      ? 24
-      : styleConfig.margins === "wide"
-        ? 44
-        : pageTarget === 1
-          ? 28
-          : 38;
-
-  const sectionGap =
-    styleConfig.fontSize === "compact"
-      ? 8
-      : styleConfig.fontSize === "relaxed"
-        ? 15
-        : pageTarget === 1
-          ? 9
-          : 13;
-
   const styles = StyleSheet.create({
     page: {
       fontFamily: baseFont,
-      fontSize: baseFontSize,
+      fontSize: metrics.fontSizePt,
       color: "#1d1d1f",
-      paddingTop: paddingVertical,
-      paddingBottom: paddingVertical,
-      paddingHorizontal,
-      lineHeight: lineHeightValue,
+      paddingTop: metrics.paddingPt,
+      paddingBottom: metrics.paddingPt,
+      paddingHorizontal: metrics.paddingPt,
+      lineHeight: metrics.lineHeight,
     },
     headerClassic: {
-      borderBottomWidth: styleConfig.showDividers ? 1.5 : 0,
+      borderBottomWidth: styleConfig.showDividers ? 1.1 : 0,
       borderBottomColor: accent,
-      paddingBottom: 8,
-      marginBottom: 10,
+      paddingBottom: 7.5,
+      marginBottom: 12,
       textAlign: layout === "classic" ? "center" : "left",
     },
     headerModern: {
-      borderLeftWidth: 3.5,
+      borderLeftWidth: 3,
       borderLeftColor: accent,
-      paddingLeft: 10,
+      paddingLeft: 10.5,
       marginBottom: 12,
     },
     name: {
       fontFamily: boldFont,
-      fontSize: 20,
+      fontSize: metrics.nameSizePt,
       color: layout === "executive" ? accent : "#1d1d1f",
       marginBottom: 3,
     },
     contactRow: {
-      fontSize: 8.8,
-      color: "#55555a",
+      fontSize: metrics.contactSizePt,
+      color: "#6e6e73",
     },
     section: {
-      marginBottom: sectionGap,
+      marginBottom: metrics.sectionGapPt,
     },
     sectionTitle: {
       fontFamily: boldFont,
-      fontSize: 10.5,
+      fontSize: metrics.sectionTitleSizePt,
       color: accent,
       textTransform: "uppercase",
-      letterSpacing: 0.8,
+      letterSpacing: 0.6,
       borderBottomWidth: styleConfig.showDividers ? 0.75 : 0,
       borderBottomColor: "#d2d2d7",
-      paddingBottom: 2,
-      marginBottom: 5,
+      paddingBottom: 1.5,
+      marginBottom: 4.5,
     },
     roleHeader: {
       flexDirection: "row",
@@ -163,25 +130,25 @@ export function ResumePdfDocument({
     },
     roleTitle: {
       fontFamily: boldFont,
-      fontSize: baseFontSize + 0.4,
+      fontSize: metrics.fontSizePt,
       color: "#1d1d1f",
     },
     roleDate: {
-      fontSize: 8.6,
+      fontSize: 7.5,
       color: "#6e6e73",
     },
     companyLine: {
-      fontSize: baseFontSize - 0.2,
+      fontSize: 8.25,
       color: "#424245",
       marginBottom: 3,
     },
     bulletRow: {
       flexDirection: "row",
-      marginBottom: 2,
-      paddingLeft: 4,
+      marginBottom: 1.5,
+      paddingLeft: 9,
     },
     bulletDot: {
-      width: 10,
+      width: 9,
       color: accent,
     },
     bulletText: {
@@ -190,20 +157,21 @@ export function ResumePdfDocument({
     skillsWrap: {
       flexDirection: "row",
       flexWrap: "wrap",
-      gap: 4,
+      gap: 4.5,
     },
     skillChip: {
-      fontSize: 8.5,
+      fontSize: metrics.skillChipSizePt,
       backgroundColor: "#f5f5f7",
       color: "#1d1d1f",
-      paddingVertical: 2,
+      paddingVertical: 1.5,
       paddingHorizontal: 6,
       borderRadius: 3,
     },
     eduRow: {
       flexDirection: "row",
       justifyContent: "space-between",
-      marginBottom: 4,
+      alignItems: "baseline",
+      marginBottom: 4.5,
     },
   });
 
@@ -216,51 +184,66 @@ export function ResumePdfDocument({
     resume.website,
   ].filter(Boolean);
 
-  const renderSection = (key: ResumeSectionKey) => {
-    if (hidden.has(key)) return null;
-    switch (key) {
-      case "summary":
-        if (!resume.summary) return null;
-        return (
-          <View key="summary" style={styles.section}>
+  const blocks: PdfBlock[] = [];
+
+  // Header Block (matches ResumeHtmlPreview block 0)
+  blocks.push({
+    id: "header",
+    isFirstInSection: true,
+    render: () => (
+      <View
+        style={layout === "modern" ? styles.headerModern : styles.headerClassic}
+      >
+        <Text style={styles.name}>{resume.name || "Candidate Name"}</Text>
+        {contactParts.length > 0 && (
+          <Text style={styles.contactRow}>{contactParts.join("  |  ")}</Text>
+        )}
+      </View>
+    ),
+  });
+
+  for (const key of styleConfig.sectionOrder as ResumeSectionKey[]) {
+    if (hidden.has(key)) continue;
+
+    if (key === "summary" && resume.summary) {
+      blocks.push({
+        id: "summary",
+        isFirstInSection: true,
+        render: () => (
+          <View style={styles.section}>
             <Text style={styles.sectionTitle}>Professional Summary</Text>
             <Text>{resume.summary}</Text>
           </View>
-        );
-
-      case "skills":
-        if (!resume.skills?.length) return null;
-        return (
-          <View key="skills" style={styles.section}>
+        ),
+      });
+    } else if (key === "skills" && resume.skills?.length) {
+      const slicedSkills = resume.skills.slice(0, pageTarget === 1 ? 14 : 30);
+      blocks.push({
+        id: "skills",
+        isFirstInSection: true,
+        render: () => (
+          <View style={styles.section}>
             <Text style={styles.sectionTitle}>Skills</Text>
             {skillStyle === "inline" ? (
-              <Text>
-                {resume.skills
-                  .slice(0, pageTarget === 1 ? 14 : 30)
-                  .join("  •  ")}
-              </Text>
+              <Text>{slicedSkills.join("  •  ")}</Text>
             ) : skillStyle === "bullets" ? (
               <View style={styles.skillsWrap}>
-                {resume.skills
-                  .slice(0, pageTarget === 1 ? 14 : 30)
-                  .map((skill, idx) => (
-                    <Text
-                      key={idx}
-                      style={{
-                        width: "31%",
-                        fontSize: baseFontSize - 0.6,
-                        marginBottom: 2,
-                      }}
-                    >
-                      {bulletChar} {skill}
-                    </Text>
-                  ))}
+                {slicedSkills.map((skill, idx) => (
+                  <Text
+                    key={idx}
+                    style={{
+                      width: "31%",
+                      fontSize: metrics.fontSizePt - 0.5,
+                      marginBottom: 2,
+                    }}
+                  >
+                    {bulletChar} {skill}
+                  </Text>
+                ))}
               </View>
             ) : (
               <View style={styles.skillsWrap}>
-                {resume.skills
-                  .slice(0, pageTarget === 1 ? 14 : 30)
-                  .map((skill, idx) => (
+                {slicedSkills.map((skill, idx) => (
                   <Text key={idx} style={styles.skillChip}>
                     {skill}
                   </Text>
@@ -268,72 +251,96 @@ export function ResumePdfDocument({
               </View>
             )}
           </View>
-        );
-
-      case "experience":
-        if (!resume.experience?.length) return null;
-        return (
-          <View key="experience" style={styles.section}>
-            <Text style={styles.sectionTitle}>Work Experience</Text>
-            {resume.experience
-              .slice(0, pageTarget === 1 ? 3 : 6)
-              .map((exp, idx) => (
-                <View key={idx} style={{ marginBottom: 7 }} wrap={false}>
-                  <View style={styles.roleHeader}>
-                    <Text style={styles.roleTitle}>{exp.title}</Text>
-                    <Text style={styles.roleDate}>
-                      {exp.startDate} — {exp.endDate}
-                    </Text>
+        ),
+      });
+    } else if (key === "experience" && resume.experience?.length) {
+      const roles = resume.experience.slice(0, pageTarget === 1 ? 3 : 6);
+      roles.forEach((exp, idx) => {
+        blocks.push({
+          id: `experience-${idx}`,
+          isFirstInSection: idx === 0,
+          render: (showContHeading = false) => (
+            <View
+              style={{
+                marginBottom:
+                  idx === roles.length - 1 ? metrics.sectionGapPt : 9,
+              }}
+              wrap={false}
+            >
+              {(idx === 0 || showContHeading) && (
+                <Text style={styles.sectionTitle}>
+                  {showContHeading && idx > 0
+                    ? "Work Experience (Continued)"
+                    : "Work Experience"}
+                </Text>
+              )}
+              <View style={styles.roleHeader}>
+                <Text style={styles.roleTitle}>{exp.title}</Text>
+                <Text style={styles.roleDate}>
+                  {exp.startDate} — {exp.endDate}
+                </Text>
+              </View>
+              <Text style={styles.companyLine}>
+                {exp.company}
+                {exp.location ? ` · ${exp.location}` : ""}
+              </Text>
+              {exp.bullets?.slice(0, pageTarget === 1 ? 3 : 8).map((b, bIdx) => (
+                <View key={bIdx} style={styles.bulletRow}>
+                  <Text style={styles.bulletDot}>{bulletChar}</Text>
+                  <Text style={styles.bulletText}>{b}</Text>
+                </View>
+              ))}
+            </View>
+          ),
+        });
+      });
+    } else if (key === "projects" && resume.projects?.length) {
+      const projects = resume.projects.slice(0, pageTarget === 1 ? 1 : 5);
+      projects.forEach((proj, idx) => {
+        blocks.push({
+          id: `projects-${idx}`,
+          isFirstInSection: idx === 0,
+          render: (showContHeading = false) => (
+            <View
+              style={{
+                marginBottom:
+                  idx === projects.length - 1 ? metrics.sectionGapPt : 7.5,
+              }}
+              wrap={false}
+            >
+              {(idx === 0 || showContHeading) && (
+                <Text style={styles.sectionTitle}>
+                  {showContHeading && idx > 0
+                    ? "Projects (Continued)"
+                    : "Projects"}
+                </Text>
+              )}
+              <Text style={styles.roleTitle}>
+                {proj.name}
+                {proj.technologies?.length
+                  ? ` (${proj.technologies.slice(0, 5).join(", ")})`
+                  : ""}
+              </Text>
+              {proj.description ? (
+                <Text style={{ color: "#424245" }}>{proj.description}</Text>
+              ) : null}
+              {pageTarget === 2 &&
+                proj.bullets?.slice(0, 3).map((b, bIdx) => (
+                  <View key={bIdx} style={styles.bulletRow}>
+                    <Text style={styles.bulletDot}>{bulletChar}</Text>
+                    <Text style={styles.bulletText}>{b}</Text>
                   </View>
-                  <Text style={styles.companyLine}>
-                    {exp.company}
-                    {exp.location ? ` · ${exp.location}` : ""}
-                  </Text>
-                  {exp.bullets
-                    ?.slice(0, pageTarget === 1 ? 3 : 8)
-                    .map((b, bIdx) => (
-                      <View key={bIdx} style={styles.bulletRow}>
-                        <Text style={styles.bulletDot}>{bulletChar}</Text>
-                        <Text style={styles.bulletText}>{b}</Text>
-                      </View>
-                    ))}
-                </View>
-              ))}
-          </View>
-        );
-
-      case "projects":
-        if (!resume.projects?.length) return null;
-        return (
-          <View key="projects" style={styles.section}>
-            <Text style={styles.sectionTitle}>Projects</Text>
-            {resume.projects
-              .slice(0, pageTarget === 1 ? 1 : 5)
-              .map((proj, idx) => (
-                <View key={idx} style={{ marginBottom: 6 }} wrap={false}>
-                  <Text style={styles.roleTitle}>
-                    {proj.name}
-                    {proj.technologies?.length
-                      ? ` (${proj.technologies.slice(0, 5).join(", ")})`
-                      : ""}
-                  </Text>
-                  {proj.description ? <Text>{proj.description}</Text> : null}
-                  {pageTarget === 2 &&
-                    proj.bullets?.slice(0, 3).map((b, bIdx) => (
-                      <View key={bIdx} style={styles.bulletRow}>
-                        <Text style={styles.bulletDot}>{bulletChar}</Text>
-                        <Text style={styles.bulletText}>{b}</Text>
-                      </View>
-                    ))}
-                </View>
-              ))}
-          </View>
-        );
-
-      case "education":
-        if (!resume.education?.length) return null;
-        return (
-          <View key="education" style={styles.section}>
+                ))}
+            </View>
+          ),
+        });
+      });
+    } else if (key === "education" && resume.education?.length) {
+      blocks.push({
+        id: "education",
+        isFirstInSection: true,
+        render: () => (
+          <View style={styles.section}>
             <Text style={styles.sectionTitle}>Education</Text>
             {resume.education.slice(0, 3).map((edu, idx) => (
               <View key={idx} style={styles.eduRow} wrap={false}>
@@ -351,42 +358,61 @@ export function ResumePdfDocument({
               </View>
             ))}
           </View>
-        );
-
-      case "certifications":
-        if (!resume.certifications?.length) return null;
-        return (
-          <View key="certifications" style={styles.section}>
+        ),
+      });
+    } else if (key === "certifications" && resume.certifications?.length) {
+      blocks.push({
+        id: "certifications",
+        isFirstInSection: true,
+        render: () => (
+          <View style={styles.section}>
             <Text style={styles.sectionTitle}>Certifications</Text>
-            {resume.certifications.slice(0, 5).map((cert, idx) => (
+            {(resume.certifications ?? []).slice(0, 5).map((cert, idx) => (
               <View key={idx} style={styles.bulletRow}>
                 <Text style={styles.bulletDot}>{bulletChar}</Text>
                 <Text style={styles.bulletText}>{cert}</Text>
               </View>
             ))}
           </View>
-        );
-
-      default:
-        return null;
+        ),
+      });
     }
-  };
+  }
+
+  const hasExplicitSplit =
+    pageTarget === 2 &&
+    typeof pageSplitIndex === "number" &&
+    pageSplitIndex > 0 &&
+    pageSplitIndex < blocks.length;
+
+  if (hasExplicitSplit) {
+    const page1Blocks = blocks.slice(0, pageSplitIndex);
+    const page2Blocks = blocks.slice(pageSplitIndex);
+
+    return (
+      <Document>
+        <Page size="A4" style={styles.page}>
+          {page1Blocks.map((b) => (
+            <React.Fragment key={b.id}>{b.render(false)}</React.Fragment>
+          ))}
+        </Page>
+        <Page size="A4" style={styles.page}>
+          {page2Blocks.map((b, idx) => (
+            <React.Fragment key={b.id}>
+              {b.render(idx === 0 && !b.isFirstInSection)}
+            </React.Fragment>
+          ))}
+        </Page>
+      </Document>
+    );
+  }
 
   return (
     <Document>
       <Page size="A4" style={styles.page}>
-        <View
-          style={
-            layout === "modern" ? styles.headerModern : styles.headerClassic
-          }
-        >
-          <Text style={styles.name}>{resume.name || "Candidate"}</Text>
-          {contactParts.length > 0 && (
-            <Text style={styles.contactRow}>{contactParts.join("  |  ")}</Text>
-          )}
-        </View>
-
-        {styleConfig.sectionOrder.map((sec) => renderSection(sec))}
+        {blocks.map((b) => (
+          <React.Fragment key={b.id}>{b.render(false)}</React.Fragment>
+        ))}
       </Page>
     </Document>
   );

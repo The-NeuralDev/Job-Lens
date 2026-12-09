@@ -22,6 +22,7 @@ export async function POST(req: Request) {
       content: ParsedResume;
       layout: ResumeLayoutId;
       styleConfig: ResumeStyleConfig;
+      pageSplitIndex?: number;
     };
 
     if (!body.content) {
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
       resume: body.content,
       layout: body.layout || "modern",
       styleConfig: body.styleConfig,
+      pageSplitIndex: body.pageSplitIndex,
     });
 
     const buffer = await renderToBuffer(

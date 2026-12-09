@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { getResumeMetrics } from "@/lib/resume-layout-tokens";
 import type {
   ParsedResume,
   ResumeLayoutId,
@@ -12,6 +13,7 @@ interface ResumeHtmlPreviewProps {
   resume: ParsedResume;
   layout: ResumeLayoutId;
   styleConfig: ResumeStyleConfig;
+  onSplitIndexChange?: (splitIndex: number) => void;
 }
 
 interface PreviewBlock {
@@ -34,6 +36,7 @@ export function ResumeHtmlPreview({
   resume,
   layout,
   styleConfig,
+  onSplitIndexChange,
 }: ResumeHtmlPreviewProps) {
   const accent = styleConfig.accentColor || "#0071e3";
   const hidden = useMemo(
@@ -41,7 +44,8 @@ export function ResumeHtmlPreview({
     [styleConfig.hiddenSections]
   );
   const bulletChar = BULLET_CHAR[styleConfig.bulletStyle ?? "dot"];
-  const pageTarget = styleConfig.pageTarget === 1 ? 1 : 2;
+  const metrics = getResumeMetrics(styleConfig);
+  const pageTarget = metrics.pageTarget;
   const skillStyle =
     styleConfig.skillStyle ??
     (layout === "minimal" || layout === "classic" ? "inline" : "chips");
@@ -414,12 +418,21 @@ export function ResumeHtmlPreview({
       }
 
       setSplitIndex(nextSplit);
+      onSplitIndexChange?.(nextSplit);
     }
 
     computePagination();
     window.addEventListener("resize", computePagination);
     return () => window.removeEventListener("resize", computePagination);
-  }, [blocks, pageTarget, paddingClass, sizeClass, leadingClass, fontStyle]);
+  }, [
+    blocks,
+    pageTarget,
+    paddingClass,
+    sizeClass,
+    leadingClass,
+    fontStyle,
+    onSplitIndexChange,
+  ]);
 
   const page1Blocks = blocks.slice(0, splitIndex);
   const page2Blocks = pageTarget === 2 ? blocks.slice(splitIndex) : [];
