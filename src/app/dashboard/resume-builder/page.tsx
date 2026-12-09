@@ -884,7 +884,7 @@ function ResumeBuilderContent() {
   }
 
   return (
-    <div className="space-y-4 lg:flex lg:h-[calc(100vh-112px)] lg:flex-col lg:space-y-4 lg:overflow-hidden">
+    <div className="space-y-4 lg:flex lg:h-[calc(100vh-112px)] lg:flex-col lg:space-y-4">
       {/* Fixed Workspace Header */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -1001,7 +1001,7 @@ function ResumeBuilderContent() {
             onClick={handleExportPdf}
             aria-label="Export as PDF"
             title="Export as PDF"
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-[#7ce832] bg-[#8bf442] text-[#111827] shadow-[0_6px_20px_rgba(139,244,66,0.3)] transition hover:bg-[#7ee934] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            className="btn-green-3d flex h-10 w-10 cursor-pointer items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-50"
           >
             {exporting ? (
               <Loader2 className="h-4 w-4 animate-spin" />

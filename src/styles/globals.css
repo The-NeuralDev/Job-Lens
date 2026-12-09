@@ -47,38 +47,44 @@ body {
   animation: lensHoverPulse 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-@keyframes liquidButtonBounce {
-  0% {
-    transform: translateY(0) scale(1, 1);
-  }
-  28% {
-    transform: translateY(-2px) scale(1.07, 0.94);
-  }
-  56% {
-    transform: translateY(-3px) scale(0.98, 1.05);
-  }
-  78% {
-    transform: translateY(-2px) scale(1.03, 0.99);
-  }
-  100% {
-    transform: translateY(-2px) scale(1.02, 1.02);
-  }
-}
-
-.liquid-bouncy-btn {
+.liquid-bouncy-btn,
+.btn-green-3d {
   transition:
-    transform 480ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 420ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    background-color 220ms ease;
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease;
 }
 
-.liquid-bouncy-btn:hover:not(:disabled) {
-  animation: liquidButtonBounce 620ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+.btn-green-3d {
+  border: 1px solid #7ce832;
+  background-color: #8bf442;
+  color: #111827;
+  box-shadow:
+    0 6px 20px rgba(139, 244, 66, 0.35),
+    inset 0 1px 1px rgba(255, 255, 255, 0.65);
 }
 
-.liquid-bouncy-btn:active:not(:disabled) {
-  animation: none;
-  transform: translateY(1px) scale(0.96, 0.94);
+.liquid-bouncy-btn:hover:not(:disabled),
+.btn-green-3d:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.015);
+}
+
+.btn-green-3d:hover:not(:disabled) {
+  background-color: #7ee934;
+  box-shadow:
+    0 12px 28px rgba(139, 244, 66, 0.5),
+    inset 0 1px 2px rgba(255, 255, 255, 0.85);
+}
+
+.liquid-bouncy-btn:active:not(:disabled),
+.btn-green-3d:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.btn-green-3d:active:not(:disabled) {
+  box-shadow:
+    0 3px 10px rgba(139, 244, 66, 0.3),
+    inset 0 1px 1px rgba(255, 255, 255, 0.5);
 }
 
 @keyframes listItemReveal {

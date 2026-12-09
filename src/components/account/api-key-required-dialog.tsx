@@ -258,7 +258,7 @@ export function ApiKeyRequiredDialog({
             <button
               type="submit"
               disabled={saving || !apiKeyInput.trim()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#7ce832] bg-[#8bf442] px-6 py-2.5 text-xs font-semibold text-[#111827] shadow-[0_6px_20px_rgba(139,244,66,0.35)] transition hover:bg-[#7ee934] disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-green-3d inline-flex cursor-pointer items-center gap-1.5 rounded-full px-6 py-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Save &amp; Continue to Analytics

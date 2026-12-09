@@ -993,7 +993,7 @@ export default function AnalyzePage() {
                   type="button"
                   disabled={isAnalyzing || !activeResume}
                   onClick={() => handleAnalyzeSavedJobs(savedJobs)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#7ce832] bg-[#8bf442] px-3.5 py-1.5 text-xs font-semibold text-[#111827] shadow-2xs transition hover:bg-[#7ee934] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="btn-green-3d inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Play className="h-3 w-3 fill-current" />
                   Start Analysis
@@ -1539,7 +1539,7 @@ export default function AnalyzePage() {
             <button
               type="button"
               onClick={() => setMobileFilterOpen(false)}
-              className="mt-1 w-full cursor-pointer rounded-full border border-[#7ce832] bg-[#8bf442] py-3 text-xs font-semibold text-[#111827] shadow-2xs transition hover:bg-[#7ee934]"
+              className="btn-green-3d mt-1 w-full cursor-pointer rounded-full py-3 text-xs font-semibold"
             >
               Show {displayedAnalyses.length} Result
               {displayedAnalyses.length === 1 ? "" : "s"}

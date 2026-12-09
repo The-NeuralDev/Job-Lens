@@ -198,7 +198,7 @@ function JobChatContent() {
         </p>
         <Link
           href="/dashboard/analyze?restoreScroll=1"
-          className="mt-4 rounded-full border border-[#7ce832] bg-[#8bf442] px-5 py-2.5 text-sm font-semibold text-[#111827]"
+          className="btn-green-3d mt-4 inline-flex items-center rounded-full px-5 py-2.5 text-sm font-semibold"
         >
           Back to Job Searches
         </Link>
@@ -207,7 +207,7 @@ function JobChatContent() {
   }
 
   return (
-    <div className="space-y-4 lg:flex lg:h-[calc(100vh-112px)] lg:flex-col lg:space-y-4 lg:overflow-hidden">
+    <div className="space-y-4 lg:flex lg:h-[calc(100vh-112px)] lg:flex-col lg:space-y-4">
       {/* Fixed Header */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -237,7 +237,7 @@ function JobChatContent() {
           onClick={() =>
             router.push(`/dashboard/resume-builder?analysisId=${analysis.id}`)
           }
-          className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#7ce832] bg-[#8bf442] px-4 text-xs font-semibold text-[#111827] shadow-[0_6px_20px_rgba(139,244,66,0.3)] transition hover:bg-[#7ee934] active:scale-95"
+          className="btn-green-3d inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
         >
           <FileCheck2 className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Create Tailored Resume</span>
@@ -480,7 +480,7 @@ function JobChatContent() {
                 }}
                 title="New Chat"
                 aria-label="New Chat"
-                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#7ce832] bg-[#8bf442] text-[#111827] transition hover:bg-[#7ee934] active:scale-95"
+                className="btn-green-3d flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full"
               >
                 <Plus className="h-4 w-4" />
               </button>
@@ -525,7 +525,7 @@ function JobChatContent() {
                       startNewChat();
                       setHistoryOpen(false);
                     }}
-                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#7ce832] bg-[#8bf442] px-3 py-2 text-xs font-semibold text-[#111827] transition hover:bg-[#7ee934]"
+                    className="btn-green-3d flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     New Chat
@@ -654,7 +654,7 @@ function JobChatContent() {
             <button
               type="submit"
               disabled={!input.trim() || sending}
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#7ce832] bg-[#8bf442] text-[#111827] shadow-[0_4px_14px_rgba(139,244,66,0.28)] transition hover:bg-[#7ee934] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-green-3d flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
             </button>

@@ -688,7 +688,7 @@ export function SetupDialog({
                   <button
                     type="submit"
                     disabled={savingProfile}
-                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#7ce832] bg-[#8bf442] px-5 py-3 text-sm font-semibold text-[#111827] shadow-[0_6px_20px_rgba(139,244,66,0.3)] transition hover:bg-[#7ee934] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="btn-green-3d flex w-full cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {savingProfile ? (
                       <>
@@ -838,7 +838,7 @@ export function SetupDialog({
                   <button
                     type="submit"
                     disabled={savingKey || !apiKeyInput.trim()}
-                    className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#7ce832] bg-[#8bf442] px-5 py-3 text-sm font-semibold text-[#111827] shadow-[0_6px_20px_rgba(139,244,66,0.3)] transition hover:bg-[#7ee934] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="btn-green-3d inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {savingKey ? (
                       <>
