@@ -1,5 +1,5 @@
-import { ResumeUploadZone } from "@/components/resume/upload-zone";
+import { redirect } from "next/navigation";
 
 export default function DashboardPage() {
-  return <ResumeUploadZone />;
+  redirect("/dashboard/analyze");
 }
