@@ -94,6 +94,8 @@ export default function AnalyzePage() {
   const [everNewIds, setEverNewIds] = useState<Set<string>>(() => new Set());
   const [showAllSavedJobs, setShowAllSavedJobs] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const listScrollRef = useRef<HTMLDivElement>(null);
+  const restoredScrollRef = useRef(false);
 
   useEffect(() => {
     fetch("/api/account")
@@ -187,6 +189,38 @@ export default function AnalyzePage() {
     window.addEventListener("focus", loadJobs);
     return () => window.removeEventListener("focus", loadJobs);
   }, [setAnalyses]);
+
+  useEffect(() => {
+    if (restoredScrollRef.current || loadingList || analyses.length === 0) {
+      return;
+    }
+    try {
+      const raw = sessionStorage.getItem("joblens:analyze:scrollState");
+      if (!raw) return;
+      restoredScrollRef.current = true;
+      sessionStorage.removeItem("joblens:analyze:scrollState");
+      const saved = JSON.parse(raw) as {
+        windowY?: number;
+        listTop?: number;
+        expandedIds?: Record<string, boolean>;
+      };
+      if (saved.expandedIds && typeof saved.expandedIds === "object") {
+        setExpandedIds(saved.expandedIds);
+      }
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (listScrollRef.current && typeof saved.listTop === "number") {
+            listScrollRef.current.scrollTop = saved.listTop;
+          }
+          if (typeof saved.windowY === "number" && saved.windowY > 0) {
+            window.scrollTo({ top: saved.windowY, behavior: "instant" });
+          }
+        });
+      });
+    } catch {
+      // Ignore invalid scroll state
+    }
+  }, [loadingList, analyses.length]);
 
   useEffect(() => {
     function handleOutsideClick() {
@@ -1066,7 +1100,10 @@ export default function AnalyzePage() {
             </button>
           </div>
 
-          <div className="divide-y divide-black/5 lg:flex-1 lg:overflow-y-auto">
+          <div
+            ref={listScrollRef}
+            className="divide-y divide-black/5 lg:flex-1 lg:overflow-y-auto"
+          >
             {loadingList ? (
               <div className="flex h-full items-center justify-center text-sm text-[#6e6e73]">
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1226,6 +1263,19 @@ export default function AnalyzePage() {
                           }
                           onClick={() => {
                             if (item.id) {
+                              try {
+                                sessionStorage.setItem(
+                                  "joblens:analyze:scrollState",
+                                  JSON.stringify({
+                                    windowY: window.scrollY,
+                                    listTop:
+                                      listScrollRef.current?.scrollTop ?? 0,
+                                    expandedIds,
+                                  })
+                                );
+                              } catch {
+                                // Ignore storage errors
+                              }
                               setSelectedAnalysisId(item.id);
                               router.push(
                                 `/dashboard/job-chat?analysisId=${item.id}`
@@ -1266,6 +1316,20 @@ export default function AnalyzePage() {
                                 onClick={() => {
                                   setOpenMenuId(null);
                                   if (item.id) {
+                                    try {
+                                      sessionStorage.setItem(
+                                        "joblens:analyze:scrollState",
+                                        JSON.stringify({
+                                          windowY: window.scrollY,
+                                          listTop:
+                                            listScrollRef.current?.scrollTop ??
+                                            0,
+                                          expandedIds,
+                                        })
+                                      );
+                                    } catch {
+                                      // Ignore storage errors
+                                    }
                                     setSelectedAnalysisId(item.id);
                                     router.push(
                                       `/dashboard/resume-builder?analysisId=${item.id}`

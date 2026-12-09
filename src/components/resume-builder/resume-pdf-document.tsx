@@ -9,6 +9,7 @@ import {
 import type {
   ParsedResume,
   ResumeLayoutId,
+  ResumeSectionKey,
   ResumeStyleConfig,
 } from "@/types/resume";
 
@@ -17,6 +18,15 @@ interface ResumePdfProps {
   layout: ResumeLayoutId;
   styleConfig: ResumeStyleConfig;
 }
+
+const PDF_BULLET_CHAR: Record<
+  NonNullable<ResumeStyleConfig["bulletStyle"]>,
+  string
+> = {
+  dot: "•",
+  dash: "-",
+  square: "•",
+};
 
 function mapPdfFont(fontFamily: ResumeStyleConfig["fontFamily"]): string {
   switch (fontFamily) {
@@ -48,30 +58,65 @@ export function ResumePdfDocument({
   const baseFont = mapPdfFont(styleConfig.fontFamily);
   const boldFont = mapPdfBoldFont(styleConfig.fontFamily);
   const accent = styleConfig.accentColor || "#0071e3";
+  const hidden = new Set(styleConfig.hiddenSections ?? []);
+  const bulletChar = PDF_BULLET_CHAR[styleConfig.bulletStyle ?? "dot"];
+  const pageTarget = styleConfig.pageTarget === 1 ? 1 : 2;
+  const skillStyle =
+    styleConfig.skillStyle ??
+    (layout === "minimal" || layout === "classic" ? "inline" : "chips");
 
   const baseFontSize =
     styleConfig.fontSize === "compact"
       ? 9.2
       : styleConfig.fontSize === "relaxed"
-        ? 10.4
-        : 9.8;
+        ? 11.2
+        : pageTarget === 1
+          ? 9.3
+          : 10.4;
+
+  const lineHeightValue =
+    styleConfig.lineHeight === "tight"
+      ? 1.28
+      : styleConfig.lineHeight === "airy"
+        ? 1.52
+        : pageTarget === 1
+          ? 1.35
+          : 1.44;
+
+  const paddingHorizontal =
+    styleConfig.margins === "narrow"
+      ? 26
+      : styleConfig.margins === "wide"
+        ? 48
+        : 40;
+
+  const paddingVertical =
+    styleConfig.margins === "narrow"
+      ? 24
+      : styleConfig.margins === "wide"
+        ? 44
+        : pageTarget === 1
+          ? 28
+          : 38;
 
   const sectionGap =
     styleConfig.fontSize === "compact"
       ? 8
       : styleConfig.fontSize === "relaxed"
-        ? 13
-        : 10;
+        ? 15
+        : pageTarget === 1
+          ? 9
+          : 13;
 
   const styles = StyleSheet.create({
     page: {
       fontFamily: baseFont,
       fontSize: baseFontSize,
       color: "#1d1d1f",
-      paddingTop: 32,
-      paddingBottom: 32,
-      paddingHorizontal: 36,
-      lineHeight: 1.38,
+      paddingTop: paddingVertical,
+      paddingBottom: paddingVertical,
+      paddingHorizontal,
+      lineHeight: lineHeightValue,
     },
     headerClassic: {
       borderBottomWidth: styleConfig.showDividers ? 1.5 : 0,
@@ -171,7 +216,8 @@ export function ResumePdfDocument({
     resume.website,
   ].filter(Boolean);
 
-  const renderSection = (key: string) => {
+  const renderSection = (key: ResumeSectionKey) => {
+    if (hidden.has(key)) return null;
     switch (key) {
       case "summary":
         if (!resume.summary) return null;
@@ -186,12 +232,35 @@ export function ResumePdfDocument({
         if (!resume.skills?.length) return null;
         return (
           <View key="skills" style={styles.section}>
-            <Text style={styles.sectionTitle}>Core Skills</Text>
-            {layout === "minimal" || layout === "classic" ? (
-              <Text>{resume.skills.slice(0, 20).join("  •  ")}</Text>
+            <Text style={styles.sectionTitle}>Skills</Text>
+            {skillStyle === "inline" ? (
+              <Text>
+                {resume.skills
+                  .slice(0, pageTarget === 1 ? 14 : 30)
+                  .join("  •  ")}
+              </Text>
+            ) : skillStyle === "bullets" ? (
+              <View style={styles.skillsWrap}>
+                {resume.skills
+                  .slice(0, pageTarget === 1 ? 14 : 30)
+                  .map((skill, idx) => (
+                    <Text
+                      key={idx}
+                      style={{
+                        width: "31%",
+                        fontSize: baseFontSize - 0.6,
+                        marginBottom: 2,
+                      }}
+                    >
+                      {bulletChar} {skill}
+                    </Text>
+                  ))}
+              </View>
             ) : (
               <View style={styles.skillsWrap}>
-                {resume.skills.slice(0, 20).map((skill, idx) => (
+                {resume.skills
+                  .slice(0, pageTarget === 1 ? 14 : 30)
+                  .map((skill, idx) => (
                   <Text key={idx} style={styles.skillChip}>
                     {skill}
                   </Text>
@@ -205,27 +274,31 @@ export function ResumePdfDocument({
         if (!resume.experience?.length) return null;
         return (
           <View key="experience" style={styles.section}>
-            <Text style={styles.sectionTitle}>Experience</Text>
-            {resume.experience.slice(0, 5).map((exp, idx) => (
-              <View key={idx} style={{ marginBottom: 7 }} wrap={false}>
-                <View style={styles.roleHeader}>
-                  <Text style={styles.roleTitle}>{exp.title}</Text>
-                  <Text style={styles.roleDate}>
-                    {exp.startDate} — {exp.endDate}
-                  </Text>
-                </View>
-                <Text style={styles.companyLine}>
-                  {exp.company}
-                  {exp.location ? ` · ${exp.location}` : ""}
-                </Text>
-                {exp.bullets?.slice(0, 4).map((b, bIdx) => (
-                  <View key={bIdx} style={styles.bulletRow}>
-                    <Text style={styles.bulletDot}>•</Text>
-                    <Text style={styles.bulletText}>{b}</Text>
+            <Text style={styles.sectionTitle}>Work Experience</Text>
+            {resume.experience
+              .slice(0, pageTarget === 1 ? 3 : 6)
+              .map((exp, idx) => (
+                <View key={idx} style={{ marginBottom: 7 }} wrap={false}>
+                  <View style={styles.roleHeader}>
+                    <Text style={styles.roleTitle}>{exp.title}</Text>
+                    <Text style={styles.roleDate}>
+                      {exp.startDate} — {exp.endDate}
+                    </Text>
                   </View>
-                ))}
-              </View>
-            ))}
+                  <Text style={styles.companyLine}>
+                    {exp.company}
+                    {exp.location ? ` · ${exp.location}` : ""}
+                  </Text>
+                  {exp.bullets
+                    ?.slice(0, pageTarget === 1 ? 3 : 8)
+                    .map((b, bIdx) => (
+                      <View key={bIdx} style={styles.bulletRow}>
+                        <Text style={styles.bulletDot}>{bulletChar}</Text>
+                        <Text style={styles.bulletText}>{b}</Text>
+                      </View>
+                    ))}
+                </View>
+              ))}
           </View>
         );
 
@@ -233,18 +306,27 @@ export function ResumePdfDocument({
         if (!resume.projects?.length) return null;
         return (
           <View key="projects" style={styles.section}>
-            <Text style={styles.sectionTitle}>Selected Projects</Text>
-            {resume.projects.slice(0, 3).map((proj, idx) => (
-              <View key={idx} style={{ marginBottom: 5 }} wrap={false}>
-                <Text style={styles.roleTitle}>
-                  {proj.name}
-                  {proj.technologies?.length
-                    ? ` (${proj.technologies.slice(0, 4).join(", ")})`
-                    : ""}
-                </Text>
-                <Text>{proj.description}</Text>
-              </View>
-            ))}
+            <Text style={styles.sectionTitle}>Projects</Text>
+            {resume.projects
+              .slice(0, pageTarget === 1 ? 1 : 5)
+              .map((proj, idx) => (
+                <View key={idx} style={{ marginBottom: 6 }} wrap={false}>
+                  <Text style={styles.roleTitle}>
+                    {proj.name}
+                    {proj.technologies?.length
+                      ? ` (${proj.technologies.slice(0, 5).join(", ")})`
+                      : ""}
+                  </Text>
+                  {proj.description ? <Text>{proj.description}</Text> : null}
+                  {pageTarget === 2 &&
+                    proj.bullets?.slice(0, 3).map((b, bIdx) => (
+                      <View key={bIdx} style={styles.bulletRow}>
+                        <Text style={styles.bulletDot}>{bulletChar}</Text>
+                        <Text style={styles.bulletText}>{b}</Text>
+                      </View>
+                    ))}
+                </View>
+              ))}
           </View>
         );
 
@@ -258,11 +340,28 @@ export function ResumePdfDocument({
                 <View>
                   <Text style={styles.roleTitle}>
                     {edu.degree}
-                    {edu.field ? ` in ${edu.field}` : ""}
+                    {edu.field &&
+                    !edu.degree.toLowerCase().includes(edu.field.toLowerCase())
+                      ? ` in ${edu.field}`
+                      : ""}
                   </Text>
                   <Text style={styles.companyLine}>{edu.institution}</Text>
                 </View>
                 <Text style={styles.roleDate}>{edu.graduationDate || ""}</Text>
+              </View>
+            ))}
+          </View>
+        );
+
+      case "certifications":
+        if (!resume.certifications?.length) return null;
+        return (
+          <View key="certifications" style={styles.section}>
+            <Text style={styles.sectionTitle}>Certifications</Text>
+            {resume.certifications.slice(0, 5).map((cert, idx) => (
+              <View key={idx} style={styles.bulletRow}>
+                <Text style={styles.bulletDot}>{bulletChar}</Text>
+                <Text style={styles.bulletText}>{cert}</Text>
               </View>
             ))}
           </View>

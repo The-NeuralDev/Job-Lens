@@ -382,26 +382,14 @@ export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {
             <span className="text-xs font-semibold text-[#1d1d1f] sm:hidden">
               Account
             </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => signOut({ callbackUrl: "/" })}
-                title="Sign out"
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/70 px-3 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-100"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign out
-              </button>
-
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close account dialog"
-                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/5 text-[#6e6e73] transition hover:bg-black/10 hover:text-[#1d1d1f]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close account dialog"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/5 text-[#6e6e73] transition hover:bg-black/10 hover:text-[#1d1d1f]"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
 
@@ -826,6 +814,24 @@ export function AccountDialog({ open, onClose, onSaved }: AccountDialogProps) {
                     placeholder="Brief overview of your background, strengths, and career focus..."
                     className="w-full resize-none rounded-xl border border-black/10 bg-white/80 px-3.5 py-2.5 text-xs leading-relaxed text-[#1d1d1f] focus:border-[#7ce832] focus:bg-white focus:outline-none"
                   />
+                </div>
+
+                <div className="flex items-center justify-between border-t border-black/8 pt-3 sm:col-span-2">
+                  <div>
+                    <p className="text-xs font-medium text-[#1d1d1f]">Session</p>
+                    <p className="text-[11px] text-[#6e6e73]">
+                      Sign out of your JobLens account on this device
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => signOut({ callbackUrl: "/" })}
+                    title="Sign out"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/70 px-3.5 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-100"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Sign out
+                  </button>
                 </div>
               </div>
             ) : (

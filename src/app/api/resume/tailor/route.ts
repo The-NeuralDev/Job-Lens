@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { generateTailoredResume } from "@/agent/tools/generate-resume";
 import type { ScrapedJob } from "@/types/job";
+import type { ResumePageTarget, TailoringTone } from "@/types/resume";
 
 export async function POST(req: Request) {
   try {
@@ -11,7 +12,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { analysisId } = (await req.json()) as { analysisId?: string };
+    const { analysisId, tone, customKeywords, pageTarget } =
+      (await req.json()) as {
+        analysisId?: string;
+        tone?: TailoringTone;
+        customKeywords?: string;
+        pageTarget?: ResumePageTarget;
+      };
     if (!analysisId) {
       return NextResponse.json(
         { error: "analysisId is required" },
@@ -57,15 +64,22 @@ export async function POST(req: Request) {
       scrapeStatus: "success",
     };
 
-    const tailored = await generateTailoredResume({
+    const result = await generateTailoredResume({
       resumeText: analysis.resume.rawText,
       job,
       missingSkills: (analysis.missingSkills as string[]) ?? [],
       recommendations: (analysis.recommendations as string[]) ?? [],
+      originalScore: analysis.selectionProbability,
+      originalGrade: analysis.fitGrade,
+      tone,
+      customKeywords,
+      pageTarget,
     });
 
     return NextResponse.json({
-      tailoredResume: tailored,
+      tailoredResume: result.resume,
+      comparison: result.comparison,
+      principlesApplied: result.principlesApplied,
       jobTitle: job.title,
       company: job.company,
     });

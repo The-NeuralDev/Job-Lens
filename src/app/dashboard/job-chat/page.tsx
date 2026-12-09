@@ -15,9 +15,11 @@ import {
   Loader2,
   MapPin,
   MessageSquare,
+  PanelLeft,
   Plus,
   Send,
   Sparkles,
+  X,
   XCircle,
 } from "lucide-react";
 import { FitScoreRing } from "@/components/analytics/fit-score-ring";
@@ -58,6 +60,8 @@ function JobChatContent() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mobileTab, setMobileTab] = useState<"chat" | "insights">("chat");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -193,8 +197,8 @@ function JobChatContent() {
           Job analysis not found
         </p>
         <Link
-          href="/dashboard/analyze"
-          className="mt-4 rounded-full bg-[#0071e3] px-5 py-2.5 text-sm font-medium text-white"
+          href="/dashboard/analyze?restoreScroll=1"
+          className="mt-4 rounded-full border border-[#7ce832] bg-[#8bf442] px-5 py-2.5 text-sm font-semibold text-[#111827]"
         >
           Back to Job Searches
         </Link>
@@ -203,67 +207,116 @@ function JobChatContent() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/dashboard/analyze"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#6e6e73] hover:text-[#1d1d1f]"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Job Searches
-        </Link>
+    <div className="space-y-4 lg:flex lg:h-[calc(100vh-112px)] lg:flex-col lg:space-y-4 lg:overflow-hidden">
+      {/* Fixed Header */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={() => router.push("/dashboard/analyze?restoreScroll=1")}
+            aria-label="Back to job searches"
+            title="Back to job searches"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white text-[#1d1d1f] shadow-2xs transition hover:bg-black/5 active:scale-95"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-semibold tracking-tight text-[#1d1d1f] sm:text-3xl">
+              {analysis.job.title}
+            </h1>
+            <p className="mt-0.5 truncate text-xs text-[#6e6e73] sm:text-sm">
+              {analysis.job.company}
+              {analysis.job.location ? ` · ${analysis.job.location}` : ""}
+            </p>
+          </div>
+        </div>
 
         <button
           type="button"
           onClick={() =>
             router.push(`/dashboard/resume-builder?analysisId=${analysis.id}`)
           }
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#7ce832] bg-[#8bf442] px-4 py-2 text-xs font-semibold text-[#111827] shadow-[0_4px_14px_rgba(139,244,66,0.3)] transition hover:bg-[#7ee934]"
+          className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#7ce832] bg-[#8bf442] px-4 text-xs font-semibold text-[#111827] shadow-[0_6px_20px_rgba(139,244,66,0.3)] transition hover:bg-[#7ee934] active:scale-95"
         >
           <FileCheck2 className="h-3.5 w-3.5" />
-          Create Tailored Resume
+          <span className="hidden sm:inline">Create Tailored Resume</span>
+          <span className="sm:hidden">Resume</span>
         </button>
       </div>
 
-      {/* 50/50 Split Screen */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Left Half: Job Details & Analytics */}
-        <div className="max-h-[calc(100vh-170px)] space-y-5 overflow-y-auto rounded-3xl border border-black/5 bg-white p-6 shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-[#1d1d1f]">
-                {analysis.job.title}
-              </h1>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6e6e73]">
-                <span className="inline-flex items-center gap-1">
-                  <Building2 className="h-3.5 w-3.5" />
-                  {analysis.job.company}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5" />
-                  {analysis.job.location}
-                </span>
-                {analysis.job.url && (
-                  <a
-                    href={analysis.job.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[#0071e3] hover:underline"
-                  >
-                    Posting <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
-              </div>
-            </div>
+      {/* iOS Segmented Control (Mobile Only) */}
+      <div className="grid grid-cols-2 gap-1 rounded-full bg-black/5 p-1 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileTab("chat")}
+          className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+            mobileTab === "chat"
+              ? "bg-white text-[#1d1d1f] shadow-2xs"
+              : "text-[#6e6e73]"
+          }`}
+        >
+          <Bot className="h-3.5 w-3.5 text-[#4ca812]" />
+          AI Advisor
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab("insights")}
+          className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+            mobileTab === "insights"
+              ? "bg-white text-[#1d1d1f] shadow-2xs"
+              : "text-[#6e6e73]"
+          }`}
+        >
+          <Sparkles className="h-3.5 w-3.5 text-[#4ca812]" />
+          Job Insights
+        </button>
+      </div>
 
-            <span
-              className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${getGradeColor(
-                analysis.fitGrade
-              )}`}
-            >
-              Grade {analysis.fitGrade}
-            </span>
-          </div>
+      {/* 50/50 Split Screen on Desktop; Segmented Single View on Mobile */}
+      <div className="-mx-3 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:gap-0">
+        {/* Left Half: Job Details & Analytics */}
+        <div
+          className={`min-w-0 px-3 pb-8 lg:h-full lg:overflow-hidden lg:pt-2 lg:pb-8 ${
+            mobileTab === "insights" ? "block" : "hidden lg:block"
+          }`}
+        >
+          <div className="space-y-5 rounded-3xl border border-black/6 bg-white p-5 shadow-[0_8px_28px_rgba(0,0,0,0.06)] sm:p-6 lg:h-full lg:overflow-y-auto">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-lg font-semibold tracking-tight text-[#1d1d1f] sm:text-xl">
+                  {analysis.job.title}
+                </h2>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6e6e73]">
+                  <span className="inline-flex items-center gap-1">
+                    <Building2 className="h-3.5 w-3.5" />
+                    {analysis.job.company}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {analysis.job.location}
+                  </span>
+                  {analysis.job.url && (
+                    <a
+                      href={analysis.job.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-[#4ca812] hover:underline"
+                    >
+                      Posting <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <span
+                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-semibold ${getGradeColor(
+                  analysis.fitGrade
+                )}`}
+              >
+                Grade {analysis.fitGrade}
+              </span>
+            </div>
 
           <div className="flex items-center justify-around rounded-2xl bg-[#f5f5f7] py-4">
             <FitScoreRing
@@ -287,7 +340,7 @@ function JobChatContent() {
             <div className="rounded-2xl border border-black/5 bg-[#f5f5f7]/70 p-4 text-xs">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 font-semibold text-[#1d1d1f]">
-                  <Globe2 className="h-3.5 w-3.5 text-[#0071e3]" />
+                  <Globe2 className="h-3.5 w-3.5 text-[#4ca812]" />
                   {analysis.immigrationAndWorkAuth.visaCategory}
                 </span>
                 <span
@@ -373,7 +426,7 @@ function JobChatContent() {
 
           {analysis.recommendations?.length > 0 && (
             <div className="text-xs text-[#424245]">
-              <p className="mb-1 flex items-center gap-1 font-semibold text-[#0071e3]">
+              <p className="mb-1 flex items-center gap-1 font-semibold text-[#4ca812]">
                 <Sparkles className="h-3.5 w-3.5" />
                 Recommendations
               </p>
@@ -385,67 +438,140 @@ function JobChatContent() {
             </div>
           )}
 
-          <div className="border-t border-black/5 pt-4 text-xs text-[#424245]">
-            <p className="mb-1.5 font-semibold text-[#1d1d1f]">
-              Job Description Summary
-            </p>
-            <p className="leading-relaxed whitespace-pre-line">
-              {analysis.job.description}
-            </p>
+            <div className="border-t border-black/5 pt-4 text-xs text-[#424245]">
+              <p className="mb-1.5 font-semibold text-[#1d1d1f]">
+                Job Description Summary
+              </p>
+              <p className="leading-relaxed whitespace-pre-line">
+                {analysis.job.description}
+              </p>
+            </div>
           </div>
         </div>
 
         {/* Right Half: LangGraph Guardrailed AI Chat */}
-        <div className="flex h-[calc(100vh-170px)] flex-col rounded-3xl border border-black/5 bg-white shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
-          <div className="flex items-center justify-between border-b border-black/5 px-6 py-4">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0071e3]/10 text-[#0071e3]">
-                <Bot className="h-4 w-4" />
+        <div
+          className={`min-w-0 px-3 pb-8 lg:h-full lg:overflow-hidden lg:pt-2 lg:pb-8 ${
+            mobileTab === "chat" ? "block" : "hidden lg:block"
+          }`}
+        >
+          <div className="relative flex min-h-[70dvh] flex-col overflow-hidden rounded-3xl border border-black/6 bg-white shadow-[0_8px_28px_rgba(0,0,0,0.06)] lg:h-full lg:min-h-0">
+            <div className="flex items-center justify-between border-b border-black/5 px-5 py-4 sm:px-6">
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen((prev) => !prev)}
+                  aria-label="Toggle chat history"
+                  title="Chat history"
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#f5f5f7] text-[#1d1d1f] transition hover:bg-black/8 active:scale-95"
+                >
+                  <PanelLeft className="h-4 w-4 text-[#4ca812]" />
+                </button>
+                <p className="text-sm font-semibold text-[#1d1d1f]">
+                  Job Deep-Dive AI Advisor
+                </p>
               </div>
-              <p className="text-sm font-semibold text-[#1d1d1f]">
-                Job Deep-Dive AI Advisor
-              </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  startNewChat();
+                  setHistoryOpen(false);
+                }}
+                title="New Chat"
+                aria-label="New Chat"
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#7ce832] bg-[#8bf442] text-[#111827] transition hover:bg-[#7ee934] active:scale-95"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={startNewChat}
-              title="New Chat"
-              aria-label="New Chat"
-              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#7ce832] bg-[#8bf442] text-[#111827] transition hover:bg-[#7ee934]"
+            {/* Slide-In Chat History Drawer */}
+            <div
+              className={`absolute inset-0 z-20 transition-opacity duration-250 ${
+                historyOpen
+                  ? "pointer-events-auto opacity-100"
+                  : "pointer-events-none opacity-0"
+              }`}
+              aria-hidden={!historyOpen}
             >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-
-          {threads.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto border-b border-black/5 bg-[#f9fafb] px-6 py-2">
-              {threads.map((t) => {
-                const isActive = t.id === activeThreadId;
-                return (
+              <div
+                onClick={() => setHistoryOpen(false)}
+                className="absolute inset-0 bg-black/20 backdrop-blur-[1px]"
+              />
+              <aside
+                className={`relative flex h-full w-72 max-w-[82%] flex-col border-r border-black/8 bg-white shadow-[12px_0_32px_rgba(0,0,0,0.10)] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+                  historyOpen ? "translate-x-0" : "-translate-x-full"
+                }`}
+              >
+                <div className="flex items-center justify-between border-b border-black/6 px-4 py-3.5">
+                  <span className="text-xs font-semibold tracking-wide text-[#6e6e73] uppercase">
+                    Chat History
+                  </span>
                   <button
-                    key={t.id}
                     type="button"
-                    onClick={() => selectThread(t.id)}
-                    title={t.title}
-                    className={`inline-flex max-w-[190px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition ${
-                      isActive
-                        ? "border-[#7ce832] bg-[#f4fded] text-[#111827]"
-                        : "border-black/8 bg-white text-[#6e6e73] hover:text-[#1d1d1f]"
-                    }`}
+                    onClick={() => setHistoryOpen(false)}
+                    aria-label="Close chat history"
+                    className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-black/5 text-[#6e6e73] transition hover:bg-black/10 hover:text-[#1d1d1f]"
                   >
-                    <MessageSquare className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{t.title}</span>
+                    <X className="h-3.5 w-3.5" />
                   </button>
-                );
-              })}
+                </div>
+
+                <div className="p-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      startNewChat();
+                      setHistoryOpen(false);
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-[#7ce832] bg-[#8bf442] px-3 py-2 text-xs font-semibold text-[#111827] transition hover:bg-[#7ee934]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    New Chat
+                  </button>
+                </div>
+
+                <div className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
+                  {threads.length === 0 ? (
+                    <p className="px-2 py-6 text-center text-xs text-[#86868b]">
+                      No saved chats for this job yet.
+                    </p>
+                  ) : (
+                    threads.map((t) => {
+                      const isActive = t.id === activeThreadId;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            selectThread(t.id);
+                            setHistoryOpen(false);
+                          }}
+                          className={`flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-medium transition ${
+                            isActive
+                              ? "border border-[#7ce832] bg-[#f4fded] text-[#111827]"
+                              : "text-[#424245] hover:bg-[#f5f5f7] hover:text-[#1d1d1f]"
+                          }`}
+                        >
+                          <MessageSquare
+                            className={`h-3.5 w-3.5 shrink-0 ${
+                              isActive ? "text-[#4ca812]" : "text-[#86868b]"
+                            }`}
+                          />
+                          <span className="truncate">{t.title}</span>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </aside>
             </div>
-          )}
 
           <div className="flex-1 space-y-4 overflow-y-auto p-6">
             {messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-center">
-                <Sparkles className="mb-3 h-8 w-8 text-[#0071e3]/60" />
+                <Sparkles className="mb-3 h-8 w-8 text-[#4ca812]/75" />
                 <p className="text-sm font-semibold text-[#1d1d1f]">
                   Ask anything about this role &amp; your fit
                 </p>
@@ -460,7 +586,7 @@ function JobChatContent() {
                       key={q}
                       type="button"
                       onClick={() => sendMessage(q)}
-                      className="rounded-2xl border border-[#d2d2d7] bg-[#f5f5f7]/60 px-4 py-2.5 text-left text-xs font-medium text-[#1d1d1f] transition hover:border-[#0071e3] hover:bg-blue-50/40"
+                      className="cursor-pointer rounded-2xl border border-[#d2d2d7] bg-[#f5f5f7]/60 px-4 py-2.5 text-left text-xs font-medium text-[#1d1d1f] transition hover:border-[#7ce832] hover:bg-[#f4fded]"
                     >
                       {q}
                     </button>
@@ -496,7 +622,7 @@ function JobChatContent() {
 
             {sending && (
               <div className="flex items-center gap-2 text-xs text-[#6e6e73]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0071e3]" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#4ca812]" />
                 Thinking with LangGraph...
               </div>
             )}
@@ -514,7 +640,7 @@ function JobChatContent() {
               e.preventDefault();
               sendMessage(input);
             }}
-            className="flex items-center gap-2 border-t border-black/5 p-4"
+            className="flex items-center gap-2 border-t border-black/5 p-3.5 sm:p-4"
           >
             <input
               type="text"
@@ -523,16 +649,17 @@ function JobChatContent() {
               disabled={sending}
               maxLength={2000}
               placeholder="Ask about skill gaps, visa strategy, interview prep..."
-              className="flex-1 rounded-2xl border border-[#d2d2d7] bg-[#f5f5f7]/60 px-4 py-2.5 text-sm text-[#1d1d1f] placeholder:text-[#86868b] focus:border-[#7ce832] focus:bg-white focus:outline-none"
+              className="min-w-0 flex-1 rounded-full border border-[#d2d2d7] bg-[#f5f5f7]/60 px-4 py-2.5 text-base text-[#1d1d1f] placeholder:text-[#86868b] focus:border-[#7ce832] focus:bg-white focus:outline-none sm:text-sm"
             />
             <button
               type="submit"
               disabled={!input.trim() || sending}
-              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border border-[#7ce832] bg-[#8bf442] text-[#111827] transition hover:bg-[#7ee934] disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#7ce832] bg-[#8bf442] text-[#111827] shadow-[0_4px_14px_rgba(139,244,66,0.28)] transition hover:bg-[#7ee934] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
             </button>
           </form>
+        </div>
         </div>
       </div>
     </div>

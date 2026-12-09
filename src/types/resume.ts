@@ -18,6 +18,7 @@ export interface ResumeEducation {
 export interface ResumeProject {
   name: string;
   description: string;
+  bullets?: string[];
   technologies?: string[];
   link?: string;
 }
@@ -41,10 +42,46 @@ export interface ParsedResume {
 
 export type ResumeLayoutId = "classic" | "modern" | "minimal" | "executive";
 
+export type ResumeSectionKey =
+  | "summary"
+  | "experience"
+  | "skills"
+  | "education"
+  | "projects"
+  | "certifications";
+
+export type ResumePageTarget = 1 | 2;
+
 export interface ResumeStyleConfig {
   fontFamily: "Inter" | "Georgia" | "Helvetica";
   accentColor: string;
   fontSize: "compact" | "standard" | "relaxed";
-  sectionOrder: Array<"summary" | "experience" | "skills" | "education" | "projects">;
+  sectionOrder: ResumeSectionKey[];
   showDividers: boolean;
+  pageTarget?: ResumePageTarget;
+  margins?: "narrow" | "standard" | "wide";
+  lineHeight?: "tight" | "normal" | "airy";
+  skillStyle?: "chips" | "inline" | "bullets";
+  bulletStyle?: "dot" | "dash" | "square";
+  hiddenSections?: ResumeSectionKey[];
+}
+
+export type TailoringTone = "balanced" | "technical" | "leadership" | "ats-max";
+
+export interface ResumeComparisonReport {
+  originalScore: number;
+  originalGrade: string;
+  newScore: number;
+  newGrade: string;
+  scoreDelta: number;
+  relativeIncreasePercent: number;
+  addedKeywords: string[];
+  summaryNote: string;
+}
+
+export interface ResumePrincipleEntry {
+  category: string;
+  principle: string;
+  appliedHow: string;
+  impact: string;
 }
