@@ -1,5 +1,9 @@
 # JobLens — AI Job Search, Fit Analytics & Tailored Resume Builder
 
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](./CONTRIBUTING.md)
+[![Architecture](https://img.shields.io/badge/Docs-System_Design-1d1d1f.svg)](./ARCHITECTURE.md)
+
 JobLens is a Next.js 15 web application powered by **LangGraph.js**, **Google Gemini**, and **PostgreSQL** that helps you capture job postings directly from your browser, evaluate your fit and visa risk against your resume, chat with an AI advisor per role, and generate ATS-optimized 2-page PDF resumes.
 
 ---
@@ -77,3 +81,17 @@ npm run lint       # ESLint check
 npm test           # Run Vitest unit & regression tests
 npm run build      # Production build
 ```
+
+---
+
+## Documentation & Contributing
+
+- **[System Design & Architecture (`ARCHITECTURE.md`)](./ARCHITECTURE.md)** — End-to-end HLD, Level 0/1 DFDs, ERD, sequence diagrams, state diagrams, LLD module map, security architecture, and CI/CD deployment pipeline.
+- **[Contributing Guide (`CONTRIBUTING.md`)](./CONTRIBUTING.md)** — Branching strategy, local setup, Chrome extension testing, commit conventions, local quality gates, and Pull Request owner approval workflow.
+
+---
+
+## License
+
+JobLens is open-source software licensed under the **[Apache License, Version 2.0](./LICENSE)**.
+Copyright © 2026 **The-NeuralDev (Kaustav Paul)**.
